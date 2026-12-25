@@ -63,3 +63,24 @@ Result audited with `damocles-audit` across all 4 weights (`Regular`, `Medium`, 
 - [x] Update `README.md`, `AGENTS.md`, and `.gitignore`
 - [x] Tag `v0.200` release
 
+
+---
+
+## Phase 4 — Reworked `8`, Hinting, Multi-Script, `mark`/`mkmk`, Italic, Variable Font & CI (v0.300) *(Completed 2026-12-25)*
+Result audited with `damocles-audit --strict` across all 9 fonts (`4 Roman`, `4 Italic`, `1 Variable [wght]`):
+- **`0 FAIL`, `28 WARN`, `225 PASS`** across family (`3 WARN, 25 PASS` per static font; `4 WARN, 25 PASS` on VF)
+- **`780` glyphs** (`165` composite, `3` empty), **`734` cmap codepoints**, **`6,740` kern pairs**
+- Coverage: `ASCII 95/95`, `Latin-1 96/96`, `Latin Ext-A 128/128`, `Romanian 4/4`, `Vietnamese-core 14/14` (+ full `U+1EA0..U+1EF9`, `Ơơ`/`Ưư`), `Greek 56/56` (+ monotonic accents & dialytika), `Cyrillic 64/64` (+ `Ёё`, `Єє`, `Іі`, `Її`, `Ґґ`)
+- Valid `GDEF v1.0`, `GSUB v1.0 [case,frac,liga,tnum]`, `GPOS v1.0 [kern,mark,mkmk]`, hinting (`cvt `, `fpgm`, `prep` + per-glyph Y-axis instructions, `gasp = [(65535, 15)]` on static fonts), and VF `fvar`/`STAT`/`gvar` (`gvar compat 556/777`, `143.3 KB`)
+- Zero compiler warnings under `RUSTFLAGS="-D warnings" cargo build --release --workspace`
+
+- [x] Rework digit `'8'` (`glyphs_digits.rs`): single cubic outer contour + 2 CCW elliptical counters, optically thinned waist, exact `[-13..713]` overshoot, `0` overlaps (`52` pts)
+- [x] Add TrueType hinting (`hinting.rs`): `cvt `, `fpgm` (`MDAP[1]` grid rounding), `prep`, per-glyph `MIAP[1]` + `IUP[Y]`, `gasp = [(65535, 15)]` on static fonts
+- [x] Add `GPOS` `mark`/`mkmk` anchor tables, `GDEF` mark class 3, and zero-advance combining diacritics (`U+0300..U+0328`)
+- [x] Expand scripts (`glyphs_scripts.rs`): Vietnamese (`14/14` core + `U+1EA0..U+1EF9`, `Ơơ`/`Ưư`), Greek (`56/56` + 20 monotonic accented/dialytika forms), Cyrillic (`64/64` + `Ёё`, `Єє`, `Іі`, `Її`, `Ґґ`)
+- [x] Fix Greek lowercase `ζ` (`U+03B6`) and `ξ` (`U+03BE`) floating top bars caught during specimen inspection (tangent-matched bars, arcs, and descender hooks)
+- [x] Add 4 geometric `10°` oblique Italic weights (`Italic`, `MediumItalic`, `SemiBoldItalic`, `BoldItalic`) with proper `post.italicAngle = -10.0`, `hhea.caretSlopeRise/Run`, `panose`, `macStyle`, and `fsSelection`; update `audit.rs` to skip upright sidebearing symmetry checks on slanted fonts
+- [x] Add Variable Font builder (`variable.rs`): `DamoclesSans[wght].ttf` with `fvar`, `STAT`, and `gvar` (400–700, named instances 400/500/600/700; `gvar` skips point-incompatible glyphs cleanly at `556/777` until `Cu2Qu` subdivision is unified across masters)
+- [x] Add GitHub Actions CI workflow (`.github/workflows/ci.yml`) running `cargo build --release --workspace`, `damocles-builder`, and `damocles-audit --strict`
+- [x] Regenerate and visually inspect all 4 v0.300 specimens (`specimen_hero.png`, `specimen_sizes_kerning.png`, `specimen_v0300_highlights.png`, `specimen_glyph_map.png`), removing superseded `specimen_v0200_highlights.png`
+- [x] Intentionally defer destructive curved-Bézier boolean union (overlapping contours carry `OVERLAP_SIMPLE` `0x40` to preserve variable font compatibility)

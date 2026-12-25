@@ -327,8 +327,29 @@ fn main() -> ExitCode {
         return preview_glyphs(Path::new(&args[2]), &args[3]);
     }
     if args.len() >= 2 && args[1] == "--specimens" {
-        let dir = args.get(2).map(Path::new).unwrap_or_else(|| Path::new("dist"));
-        return match specimen::render_all(dir) {
+        let mut dir = Path::new("dist");
+        let mut scale = 2.0_f64;
+        let mut i = 2usize;
+        while i < args.len() {
+            if args[i] == "--scale" {
+                let Some(val) = args.get(i + 1) else {
+                    eprintln!("Error: --scale requires a numeric argument");
+                    return ExitCode::FAILURE;
+                };
+                scale = match val.parse::<f64>() {
+                    Ok(v) => v,
+                    Err(_) => {
+                        eprintln!("Error: invalid --scale value '{val}'");
+                        return ExitCode::FAILURE;
+                    }
+                };
+                i += 2;
+            } else {
+                dir = Path::new(&args[i]);
+                i += 1;
+            }
+        }
+        return match specimen::render_all(dir, scale) {
             Ok(()) => ExitCode::SUCCESS,
             Err(e) => {
                 eprintln!("Error rendering specimens: {e}");

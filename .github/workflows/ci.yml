@@ -1,0 +1,19 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build-and-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build workspace (warning-free release)
+        run: RUSTFLAGS="-D warnings" cargo build --release --workspace
+      - name: Build fonts
+        run: cargo run --release -p damocles-builder
+      - name: Audit fonts (strict CI gate)
+        run: cargo run --release -p damocles-audit -- --strict

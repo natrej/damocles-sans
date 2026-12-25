@@ -1,69 +1,54 @@
-//! Zero-dependency TrueType/OpenType SFNT binary serializer (v0.200).
-//! Supports RIBBI naming, composite glyphs, OVERLAP_SIMPLE, gasp, GDEF, GSUB, GPOS, and kern.
+//! Zero-dependency TrueType/OpenType SFNT binary serializer (v0.300).
+//! Supports static Roman, Italic/Oblique, Variable Fonts (fvar/STAT/gvar),
+//! TrueType hinting (cvt/fpgm/prep + glyph instructions), composite glyphs,
+//! OVERLAP_SIMPLE, gasp, GDEF, GSUB, GPOS (kern/mark/mkmk), and legacy kern.
 
 use std::collections::{BTreeMap, HashMap};
 
 use crate::geometry::TtGlyph;
+use crate::hinting::HintingTables;
 use crate::metrics::{
     COPYRIGHT, CAP_HEIGHT, DESIGNER, FAMILY_NAME, LICENSE_URL, REPO_URL,
     TYPO_ASCENDER, TYPO_DESCENDER, TYPO_LINE_GAP, UPM, VENDOR_ID, VERSION, WeightSpec, X_HEIGHT,
 };
 use crate::opentype::build_gasp;
 
+pub const ITALIC_ANGLE_DEG: f64 = -10.0;
+
 pub struct BuiltGlyph {
     pub name: String,
     pub glyph: TtGlyph,
     pub advance: u16,
     pub lsb: i16,
+    pub instructions: Vec<u8>,
 }
 
 pub struct ExtraTables {
     pub gdef: Option<Vec<u8>>,
     pub gsub: Option<Vec<u8>>,
     pub gpos: Option<Vec<u8>>,
+    pub hinting: Option<HintingTables>,
+    pub fvar: Option<Vec<u8>>,
+    pub stat: Option<Vec<u8>>,
+    pub gvar: Option<Vec<u8>>,
+    pub extra_names: Vec<(u16, String)>,
+    pub is_italic: bool,
+    pub is_variable: bool,
 }
 
 #[derive(Default)]
 struct Buf(Vec<u8>);
 
 impl Buf {
-    #[inline]
-    fn new() -> Self {
-        Self(Vec::new())
-    }
-    #[inline]
-    fn u8(&mut self, v: u8) {
-        self.0.push(v);
-    }
-    #[inline]
-    fn u16(&mut self, v: u16) {
-        self.0.extend_from_slice(&v.to_be_bytes());
-    }
-    #[inline]
-    fn i16(&mut self, v: i16) {
-        self.0.extend_from_slice(&v.to_be_bytes());
-    }
-    #[inline]
-    fn u32(&mut self, v: u32) {
-        self.0.extend_from_slice(&v.to_be_bytes());
-    }
-    #[inline]
-    fn i32(&mut self, v: i32) {
-        self.0.extend_from_slice(&v.to_be_bytes());
-    }
-    #[inline]
-    fn i64(&mut self, v: i64) {
-        self.0.extend_from_slice(&v.to_be_bytes());
-    }
-    #[inline]
-    fn bytes(&mut self, s: &[u8]) {
-        self.0.extend_from_slice(s);
-    }
-    fn pad4(&mut self) {
-        while self.0.len() % 4 != 0 {
-            self.0.push(0);
-        }
-    }
+    #[inline] fn new() -> Self { Self(Vec::new()) }
+    #[inline] fn u8(&mut self, v: u8) { self.0.push(v); }
+    #[inline] fn u16(&mut self, v: u16) { self.0.extend_from_slice(&v.to_be_bytes()); }
+    #[inline] fn i16(&mut self, v: i16) { self.0.extend_from_slice(&v.to_be_bytes()); }
+    #[inline] fn u32(&mut self, v: u32) { self.0.extend_from_slice(&v.to_be_bytes()); }
+    #[inline] fn i32(&mut self, v: i32) { self.0.extend_from_slice(&v.to_be_bytes()); }
+    #[inline] fn i64(&mut self, v: i64) { self.0.extend_from_slice(&v.to_be_bytes()); }
+    #[inline] fn bytes(&mut self, s: &[u8]) { self.0.extend_from_slice(s); }
+    fn pad4(&mut self) { while self.0.len() % 4 != 0 { self.0.push(0); } }
 }
 
 fn table_checksum(data: &[u8]) -> u32 {
@@ -90,8 +75,9 @@ pub fn serialize_ttf(
 ) -> Vec<u8> {
     let num_glyphs = glyphs.len() as u16;
     let is_bold = spec.us_weight_class >= 700;
+    let is_italic = extra.is_italic;
+    let is_hinted = extra.hinting.is_some();
 
-    // Precompute simple glyph point/contour counts for maxp composite limits
     let simple_pts: Vec<u16> = glyphs
         .iter()
         .map(|bg| bg.glyph.contours.iter().map(|c| c.len() as u16).sum())
@@ -101,7 +87,7 @@ pub fn serialize_ttf(
         .map(|bg| bg.glyph.contours.len() as u16)
         .collect();
 
-    // 1. Build glyf + loca
+    // 1. glyf + loca
     let mut glyf = Buf::new();
     let mut raw_offsets: Vec<usize> = Vec::with_capacity(glyphs.len() + 1);
     let mut max_points = 0u16;
@@ -141,13 +127,12 @@ pub fn serialize_ttf(
             let mut c_cnts = 0u16;
             for (ci, comp) in g.components.iter().enumerate() {
                 let is_last = ci + 1 == g.components.len();
-                // ARG_1_AND_2_ARE_WORDS (0x0001) | ARGS_ARE_XY_VALUES (0x0002) | ROUND_XY_TO_GRID (0x0004)
                 let mut flags: u16 = 0x0001 | 0x0002 | 0x0004;
                 if !is_last {
-                    flags |= 0x0020; // MORE_COMPONENTS
+                    flags |= 0x0020;
                 }
                 if ci == 0 {
-                    flags |= 0x0200; // USE_MY_METRICS on base glyph
+                    flags |= 0x0200;
                 }
                 glyf.u16(flags);
                 glyf.u16(comp.glyph_id);
@@ -176,7 +161,14 @@ pub fn serialize_ttf(
                 glyf.u16((flat_pts.len() - 1) as u16);
             }
             max_points = max_points.max(flat_pts.len() as u16);
-            glyf.u16(0); // instructionLength
+
+            // Glyph TrueType instructions (when hinting enabled)
+            if is_hinted && !bg.instructions.is_empty() {
+                glyf.u16(bg.instructions.len() as u16);
+                glyf.bytes(&bg.instructions);
+            } else {
+                glyf.u16(0);
+            }
 
             let mut flags = Vec::with_capacity(flat_pts.len());
             let mut x_bytes = Vec::new();
@@ -185,7 +177,6 @@ pub fn serialize_ttf(
             let mut prev_y = 0i16;
             for (pi, p) in flat_pts.iter().enumerate() {
                 let mut f = if p.on_curve { 0x01u8 } else { 0x00u8 };
-                // OpenType 1.8.2: OVERLAP_SIMPLE (0x40) on first point flag for overlapping simple glyphs
                 if pi == 0 && g.has_overlap {
                     f |= 0x40;
                 }
@@ -303,6 +294,13 @@ pub fn serialize_ttf(
         500
     };
 
+    let caret_slope_rise = if is_italic { 1000i16 } else { 1i16 };
+    let caret_slope_run = if is_italic {
+        ((-ITALIC_ANGLE_DEG).to_radians().tan() * 1000.0).round() as i16
+    } else {
+        0i16
+    };
+
     let mut hhea = Buf::new();
     hhea.u32(0x0001_0000);
     hhea.i16(TYPO_ASCENDER);
@@ -312,8 +310,8 @@ pub fn serialize_ttf(
     hhea.i16(min_lsb);
     hhea.i16(min_rsb);
     hhea.i16(x_max_extent);
-    hhea.i16(1);
-    hhea.i16(0);
+    hhea.i16(caret_slope_rise);
+    hhea.i16(caret_slope_run);
     hhea.i16(0);
     hhea.i16(0);
     hhea.i16(0);
@@ -323,6 +321,10 @@ pub fn serialize_ttf(
     hhea.u16(num_glyphs);
 
     // 3. maxp v1.0
+    let (max_zones, max_twilight, max_fdef, max_stack, max_instr) = match &extra.hinting {
+        Some(h) => (2u16, h.max_twilight_points, h.max_function_defs, h.max_stack_elements, h.max_size_of_instructions),
+        None => (1u16, 0, 0, 0, 0),
+    };
     let mut maxp = Buf::new();
     maxp.u32(0x0001_0000);
     maxp.u16(num_glyphs);
@@ -330,19 +332,30 @@ pub fn serialize_ttf(
     maxp.u16(max_contours);
     maxp.u16(max_comp_pts);
     maxp.u16(max_comp_cnts);
-    maxp.u16(1); // maxZones
+    maxp.u16(max_zones);
+    maxp.u16(max_twilight);
     maxp.u16(0);
+    maxp.u16(max_fdef);
     maxp.u16(0);
-    maxp.u16(0);
-    maxp.u16(0);
-    maxp.u16(0);
-    maxp.u16(0);
+    maxp.u16(max_stack);
+    maxp.u16(max_instr);
     maxp.u16(max_comp_elems);
     maxp.u16(max_comp_depth);
 
     // 4. OS/2 v4
-    let fs_selection = (if is_bold { 0x0020 } else { 0x0040 }) | 0x0080; // USE_TYPO_METRICS
+    let mut fs_selection: u16 = 0x0080; // USE_TYPO_METRICS
+    if is_italic {
+        fs_selection |= 0x0001; // ITALIC
+    }
+    if is_bold {
+        fs_selection |= 0x0020; // BOLD
+    }
+    if !is_italic && !is_bold {
+        fs_selection |= 0x0040; // REGULAR
+    }
+
     let panose_weight = (5 + (spec.us_weight_class as i32 - 400) / 100) as u8;
+    let panose_letterform = if is_italic { 9u8 } else { 2u8 }; // Oblique/Contact vs Normal/Contact
     let first_cp = cmap.keys().next().copied().unwrap_or(0).min(0xFFFF) as u16;
     let last_cp = cmap.keys().next_back().copied().unwrap_or(0).min(0xFFFF) as u16;
 
@@ -355,6 +368,9 @@ pub fn serialize_ttf(
     if cmap.keys().any(|&c| (0x0100..=0x017F).contains(&c)) { set_bit(&mut ur, 2); }
     if cmap.keys().any(|&c| (0x0180..=0x024F).contains(&c)) { set_bit(&mut ur, 3); }
     if cmap.keys().any(|&c| (0x02B0..=0x02FF).contains(&c)) { set_bit(&mut ur, 5); }
+    if cmap.keys().any(|&c| (0x0300..=0x036F).contains(&c)) { set_bit(&mut ur, 6); }
+    if cmap.keys().any(|&c| (0x0370..=0x03FF).contains(&c)) { set_bit(&mut ur, 7); }
+    if cmap.keys().any(|&c| (0x0400..=0x04FF).contains(&c)) { set_bit(&mut ur, 9); }
     if cmap.keys().any(|&c| (0x1E00..=0x1EFF).contains(&c)) { set_bit(&mut ur, 29); }
     if cmap.keys().any(|&c| (0x2000..=0x206F).contains(&c)) { set_bit(&mut ur, 31); }
     if cmap.keys().any(|&c| (0x20A0..=0x20CF).contains(&c)) { set_bit(&mut ur, 33); }
@@ -363,12 +379,17 @@ pub fn serialize_ttf(
     if cmap.keys().any(|&c| (0x2200..=0x22FF).contains(&c)) { set_bit(&mut ur, 38); }
     if cmap.keys().any(|&c| (0xFB00..=0xFB06).contains(&c)) { set_bit(&mut ur, 62); }
 
+    let mut cp_range1: u32 = 0x0000_0003; // 1252 + 1250
+    if cmap.keys().any(|&c| (0x0410..=0x044F).contains(&c)) { cp_range1 |= 1 << 2; } // Cyrillic 1251
+    if cmap.keys().any(|&c| (0x0391..=0x03C9).contains(&c)) { cp_range1 |= 1 << 3; } // Greek 1253
+    if cmap.keys().any(|&c| (0x1EA0..=0x1EF9).contains(&c)) { cp_range1 |= 1 << 8; } // Vietnamese 1258
+
     let mut os2 = Buf::new();
     os2.u16(4);
     os2.i16(avg_char_width);
     os2.u16(spec.us_weight_class);
     os2.u16(5);
-    os2.u16(0); // fsType = 0 (Installable, SIL OFL 1.1)
+    os2.u16(0);
     os2.i16(650);
     os2.i16(600);
     os2.i16(0);
@@ -379,8 +400,8 @@ pub fn serialize_ttf(
     os2.i16(350);
     os2.i16(50);
     os2.i16(300);
-    os2.i16(0x0805); // Sans Serif / Neo-grotesque-Geometric
-    os2.bytes(&[2, 11, panose_weight, 3, 2, 2, 5, 2, 2, 3]);
+    os2.i16(0x0805);
+    os2.bytes(&[2, 11, panose_weight, 3, 2, 2, 5, panose_letterform, 2, 3]);
     os2.u32(ur[0]);
     os2.u32(ur[1]);
     os2.u32(ur[2]);
@@ -394,15 +415,15 @@ pub fn serialize_ttf(
     os2.i16(TYPO_LINE_GAP);
     os2.u16(win_asc as u16);
     os2.u16(win_desc as u16);
-    os2.u32(0x0000_0003); // Latin 1 (1252) | Latin 2 (1250)
+    os2.u32(cp_range1);
     os2.u32(0);
     os2.i16(X_HEIGHT);
     os2.i16(CAP_HEIGHT);
     os2.u16(0);
     os2.u16(0x0020);
-    os2.u16(2); // usMaxContext
+    os2.u16(2);
 
-    // 5. cmap format 4 for (0, 3) and (3, 1)
+    // 5. cmap format 4
     let fmt4 = build_cmap_format4(cmap);
     let mut cmap_tbl = Buf::new();
     cmap_tbl.u16(0);
@@ -416,41 +437,69 @@ pub fn serialize_ttf(
     cmap_tbl.u32(sub_off as u32);
     cmap_tbl.bytes(&fmt4);
 
-    // 6. name table — STRICT RIBBI naming!
+    // 6. name table — STRICT RIBBI naming (+ VF extra names!)
     let ps_family = FAMILY_NAME.replace(' ', "");
-    let ps_name = format!("{ps_family}-{}", spec.style);
-    let full_name = format!("{FAMILY_NAME} {}", spec.style);
+    let style_label = if extra.is_variable {
+        "Regular".to_string()
+    } else if is_italic && spec.style == "Regular" {
+        "Italic".to_string()
+    } else if is_italic {
+        format!("{} Italic", spec.style)
+    } else {
+        spec.style.to_string()
+    };
+    let ps_style = style_label.replace(' ', "");
+    let ps_name = format!("{ps_family}-{ps_style}");
+    let full_name = if extra.is_variable {
+        format!("{FAMILY_NAME} Variable")
+    } else {
+        format!("{FAMILY_NAME} {style_label}")
+    };
     let unique_id = format!("{VERSION};{VENDOR_ID};{ps_name}");
     let version_str = format!("Version {VERSION}");
-    let (legacy_family, legacy_subfamily) = match spec.style {
-        "Regular" => (FAMILY_NAME.to_string(), "Regular"),
-        "Bold" => (FAMILY_NAME.to_string(), "Bold"),
-        other => (format!("{FAMILY_NAME} {other}"), "Regular"),
+
+    let (legacy_family, legacy_subfamily) = if extra.is_variable {
+        (FAMILY_NAME.to_string(), "Regular")
+    } else {
+        match (spec.style, is_italic) {
+            ("Regular", false) => (FAMILY_NAME.to_string(), "Regular"),
+            ("Bold", false) => (FAMILY_NAME.to_string(), "Bold"),
+            ("Regular", true) => (FAMILY_NAME.to_string(), "Italic"),
+            ("Bold", true) => (FAMILY_NAME.to_string(), "Bold Italic"),
+            (w, false) => (format!("{FAMILY_NAME} {w}"), "Regular"),
+            (w, true) => (format!("{FAMILY_NAME} {w}"), "Italic"),
+        }
     };
-    let name_entries: &[(u16, &str)] = &[
-        (0, COPYRIGHT),
-        (1, &legacy_family),
-        (2, legacy_subfamily),
-        (3, &unique_id),
-        (4, &full_name),
-        (5, &version_str),
-        (6, &ps_name),
-        (8, DESIGNER),
-        (9, DESIGNER),
-        (11, REPO_URL),
-        (12, REPO_URL),
-        (13, "SIL Open Font License, Version 1.1"),
-        (14, LICENSE_URL),
-        (16, FAMILY_NAME),
-        (17, spec.style),
+
+    let mut name_entries: Vec<(u16, String)> = vec![
+        (0, COPYRIGHT.into()),
+        (1, legacy_family),
+        (2, legacy_subfamily.into()),
+        (3, unique_id),
+        (4, full_name),
+        (5, version_str),
+        (6, ps_name),
+        (8, DESIGNER.into()),
+        (9, DESIGNER.into()),
+        (11, REPO_URL.into()),
+        (12, REPO_URL.into()),
+        (13, "SIL Open Font License, Version 1.1".into()),
+        (14, LICENSE_URL.into()),
+        (16, FAMILY_NAME.into()),
+        (17, style_label),
     ];
-    let name_tbl = build_name_table(name_entries);
+    if extra.is_variable {
+        name_entries.push((25, ps_family));
+    }
+    name_entries.extend(extra.extra_names);
+    let name_tbl = build_name_table(&name_entries);
 
     // 7. post v2.0
     let ul_thick = (42.0_f64).max((spec.hbar * 0.72).round()) as i16;
-    let post_tbl = build_post_v2(glyphs, -110, ul_thick);
+    let italic_angle = if is_italic { ITALIC_ANGLE_DEG } else { 0.0 };
+    let post_tbl = build_post_v2(glyphs, italic_angle, -110, ul_thick);
 
-    // 8. kern format 0 (legacy fallback; capped at 10920 pairs for u16 subtable length)
+    // 8. kern format 0
     let mut sorted_kern = kern_pairs.to_vec();
     sorted_kern.sort_unstable_by_key(|&(l, r, _)| (l, r));
     sorted_kern.dedup_by_key(|p| (p.0, p.1));
@@ -478,8 +527,9 @@ pub fn serialize_ttf(
         kern.i16(v);
     }
 
-    // 9. head (bits 0 = baseline at y=0, 1 = lsb at x=0)
-    let font_rev_fixed = (VERSION.parse::<f64>().unwrap_or(0.2) * 65536.0).round() as i32;
+    // 9. head
+    let font_rev_fixed = (VERSION.parse::<f64>().unwrap_or(0.3) * 65536.0).round() as i32;
+    let mac_style = (if is_bold { 1u16 } else { 0 }) | (if is_italic { 2u16 } else { 0 });
     let mut head = Buf::new();
     head.u16(1);
     head.u16(0);
@@ -494,7 +544,7 @@ pub fn serialize_ttf(
     head.i16(g_ymin);
     head.i16(g_xmax);
     head.i16(g_ymax);
-    head.u16(if is_bold { 1 } else { 0 });
+    head.u16(mac_style);
     head.u16(8);
     head.i16(2);
     head.i16(if use_short_loca { 0 } else { 1 });
@@ -505,9 +555,17 @@ pub fn serialize_ttf(
     if let Some(t) = extra.gdef { table_map.insert(*b"GDEF", t); }
     if let Some(t) = extra.gpos { table_map.insert(*b"GPOS", t); }
     if let Some(t) = extra.gsub { table_map.insert(*b"GSUB", t); }
+    if let Some(t) = extra.stat { table_map.insert(*b"STAT", t); }
+    if let Some(t) = extra.fvar { table_map.insert(*b"fvar", t); }
+    if let Some(t) = extra.gvar { table_map.insert(*b"gvar", t); }
+    if let Some(h) = extra.hinting {
+        table_map.insert(*b"cvt ", h.cvt);
+        table_map.insert(*b"fpgm", h.fpgm);
+        table_map.insert(*b"prep", h.prep);
+    }
     table_map.insert(*b"OS/2", os2.0);
     table_map.insert(*b"cmap", cmap_tbl.0);
-    table_map.insert(*b"gasp", build_gasp());
+    table_map.insert(*b"gasp", build_gasp(is_hinted));
     table_map.insert(*b"glyf", glyf.0);
     table_map.insert(*b"head", head.0);
     table_map.insert(*b"hhea", hhea.0);
@@ -603,7 +661,7 @@ fn build_cmap_format4(cmap: &BTreeMap<u32, u16>) -> Vec<u8> {
     b.0
 }
 
-fn build_name_table(entries: &[(u16, &str)]) -> Vec<u8> {
+fn build_name_table(entries: &[(u16, String)]) -> Vec<u8> {
     struct Rec {
         platform: u16,
         encoding: u16,
@@ -612,12 +670,12 @@ fn build_name_table(entries: &[(u16, &str)]) -> Vec<u8> {
         data: Vec<u8>,
     }
     let mut recs = Vec::with_capacity(entries.len() * 2);
-    for &(id, s) in entries {
+    for (id, s) in entries {
         recs.push(Rec {
             platform: 1,
             encoding: 0,
             language: 0,
-            name_id: id,
+            name_id: *id,
             data: s.bytes().map(|c| if c < 128 { c } else { b'?' }).collect(),
         });
         let mut utf16 = Vec::with_capacity(s.len() * 2);
@@ -628,7 +686,7 @@ fn build_name_table(entries: &[(u16, &str)]) -> Vec<u8> {
             platform: 3,
             encoding: 1,
             language: 0x0409,
-            name_id: id,
+            name_id: *id,
             data: utf16,
         });
     }
@@ -653,7 +711,7 @@ fn build_name_table(entries: &[(u16, &str)]) -> Vec<u8> {
     b.0
 }
 
-fn build_post_v2(glyphs: &[BuiltGlyph], underline_pos: i16, underline_thick: i16) -> Vec<u8> {
+fn build_post_v2(glyphs: &[BuiltGlyph], italic_angle: f64, underline_pos: i16, underline_thick: i16) -> Vec<u8> {
     let std_names: &[&str] = &[
         ".notdef", ".null", "nonmarkingreturn", "space", "exclam", "quotedbl", "numbersign",
         "dollar", "percent", "ampersand", "quotesingle", "parenleft", "parenright", "asterisk",
@@ -695,7 +753,7 @@ fn build_post_v2(glyphs: &[BuiltGlyph], underline_pos: i16, underline_thick: i16
 
     let mut b = Buf::new();
     b.u32(0x0002_0000);
-    b.i32(0);
+    b.i32((italic_angle * 65536.0).round() as i32);
     b.i16(underline_pos);
     b.i16(underline_thick);
     b.u32(0);

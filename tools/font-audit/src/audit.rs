@@ -176,8 +176,16 @@ fn check_tables(font: &Font, r: &mut AuditReport) {
     if !font.tables.contains_key(b"gasp") {
         r.push(Severity::Warn, "Rendering", "Missing gasp table (controls antialiasing/grid-fitting per PPEM on Windows)");
     }
-    if !font.tables.contains_key(b"fvar") {
-        r.push(Severity::Info, "Family", "Static TTF only (no variable font axes: fvar/STAT/gvar/avar)");
+    if font.tables.contains_key(b"fvar") {
+        let has_stat = font.tables.contains_key(b"STAT");
+        let has_gvar = font.tables.contains_key(b"gvar");
+        if has_stat && has_gvar {
+            r.push(Severity::Pass, "Family", "Variable font tables present: fvar, STAT, gvar");
+        } else {
+            r.push(Severity::Warn, "Family", format!("Incomplete variable font tables (STAT={has_stat}, gvar={has_gvar})"));
+        }
+    } else {
+        r.push(Severity::Info, "Family", "Static TTF");
     }
 
     let mut otl_info = Vec::new();
@@ -831,7 +839,11 @@ fn check_outlines(font: &Font, r: &mut AuditReport) {
     for (gid, g) in font.glyphs.iter().enumerate() {
         let gname = glyph_name(font, gid as u16);
         if let Some(&(adv, lsb)) = font.hmtx.get(gid) {
-            if adv == 0 {
+            let is_mark = gname.ends_with(".mark")
+                || gname.ends_with(".cap")
+                || gname.ends_with(".lc")
+                || matches!(gname.as_str(), "uni0300" | "uni0301" | "uni0302" | "uni0303" | "uni0304" | "uni0306" | "uni0307" | "uni0308" | "uni0309" | "uni030A" | "uni030B" | "uni030C" | "uni0323" | "uni0326" | "uni0327" | "uni0328");
+            if adv == 0 && !is_mark {
                 non_pos_adv.push(gname.clone());
             }
             if g.number_of_contours != 0 && lsb != g.x_min {
@@ -1201,7 +1213,12 @@ fn check_spacing_and_kerning(font: &Font, r: &mut AuditReport) {
         }
     }
 
-    // 3. Sidebearing symmetry on symmetric glyphs
+    // 3. Sidebearing symmetry on symmetric glyphs (upright styles only)
+    let is_italic_font = font.post.as_ref().map_or(false, |p| p.italic_angle.abs() > 0.01);
+    if is_italic_font {
+        r.push(Severity::Pass, "Spacing", "Oblique/italic style — upright sidebearing symmetry check skipped");
+        return;
+    }
     let mut asym = Vec::new();
     for ch in ['H', 'I', 'M', 'N', 'O', 'T', 'V', 'W', 'X', 'A', 'o', 'v', 'w', 'x', '0', '8'] {
         if let Some(&gid) = font.cmap.get(&(ch as u32)) {

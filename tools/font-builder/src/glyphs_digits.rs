@@ -88,23 +88,88 @@ pub fn build_digits(spec: &WeightSpec) -> BTreeMap<char, GlyphDef> {
         let diag = stroke_diag_hcut((w - dg * 0.55, h - hb * 0.2), (dg * 1.15, 0.0), dg * 0.98);
         g.insert('7', normalize_glyph(vec![top_b, diag], 36.0 * sb, 36.0 * sb));
     }
-    // 8
+    // 8 — sculpted single-outer contour + two clean counters (0 overlaps, optically thinned waist)
     {
-        let rt = 166.0 + st * 0.28;
-        let rb = 198.0 + st * 0.28;
-        let cx = rb;
-        let top_cy = h + ov - rt;
-        let bot_cy = rb - ov;
-        let top_r = ring(cx, top_cy, rt, rt, st * 0.94, hb * 0.94);
-        let bot_r = ring(cx, bot_cy, rb, rb, st * 0.98, hb * 0.98);
-        g.insert(
-            '8',
-            normalize_glyph(
-                vec![top_r[0].clone(), bot_r[0].clone(), top_r[1].clone(), bot_r[1].clone()],
-                46.0 * sb,
-                46.0 * sb,
+        let k = crate::geometry::kappa();
+        let top_y = h + ov;
+        let bot_y = -ov;
+        let ym = h * 0.525;
+        let rx_t = 178.0 + st * 0.25;
+        let rx_b = 206.0 + st * 0.28;
+        let cx = rx_b;
+        let top_cy = (ym + top_y) * 0.5 + 8.0;
+        let bot_cy = (bot_y + ym) * 0.5 - 6.0;
+        let waist_x = (rx_t * 0.56 + st * 0.22).max(st * 1.15);
+
+        let outer = vec![
+            crate::geometry::Cmd::MoveTo((cx, top_y)),
+            // Upper-right crown to shoulder
+            crate::geometry::Cmd::CurveTo(
+                (cx + rx_t * k, top_y),
+                (cx + rx_t, top_cy + (top_y - top_cy) * k),
+                (cx + rx_t, top_cy),
             ),
-        );
+            // Upper-right shoulder tapering cleanly into waist
+            crate::geometry::Cmd::CurveTo(
+                (cx + rx_t, top_cy - (top_cy - ym) * 0.56),
+                (cx + waist_x + (rx_t - waist_x) * 0.18, ym + (top_cy - ym) * 0.24),
+                (cx + waist_x, ym),
+            ),
+            // Waist flaring smoothly into lower-right belly
+            crate::geometry::Cmd::CurveTo(
+                (cx + waist_x + (rx_b - waist_x) * 0.22, ym - (ym - bot_cy) * 0.22),
+                (cx + rx_b, bot_cy + (ym - bot_cy) * 0.54),
+                (cx + rx_b, bot_cy),
+            ),
+            // Lower-right belly to bottom nadir
+            crate::geometry::Cmd::CurveTo(
+                (cx + rx_b, bot_cy - (bot_cy - bot_y) * k),
+                (cx + rx_b * k, bot_y),
+                (cx, bot_y),
+            ),
+            // Bottom nadir to lower-left belly
+            crate::geometry::Cmd::CurveTo(
+                (cx - rx_b * k, bot_y),
+                (cx - rx_b, bot_cy - (bot_cy - bot_y) * k),
+                (cx - rx_b, bot_cy),
+            ),
+            // Lower-left belly tapering smoothly into waist
+            crate::geometry::Cmd::CurveTo(
+                (cx - rx_b, bot_cy + (ym - bot_cy) * 0.54),
+                (cx - waist_x - (rx_b - waist_x) * 0.22, ym - (ym - bot_cy) * 0.22),
+                (cx - waist_x, ym),
+            ),
+            // Waist flaring smoothly into upper-left shoulder
+            crate::geometry::Cmd::CurveTo(
+                (cx - waist_x - (rx_t - waist_x) * 0.18, ym + (top_cy - ym) * 0.24),
+                (cx - rx_t, top_cy - (top_cy - ym) * 0.56),
+                (cx - rx_t, top_cy),
+            ),
+            // Upper-left shoulder back to top crown
+            crate::geometry::Cmd::CurveTo(
+                (cx - rx_t, top_cy + (top_y - top_cy) * k),
+                (cx - rx_t * k, top_y),
+                (cx, top_y),
+            ),
+            crate::geometry::Cmd::ClosePath,
+        ];
+        let outer = crate::geometry::ensure_winding(outer, false);
+
+        // Optically thinned waist bar between clean elliptical inner counters
+        let waist_h = hb * 0.86;
+        let t_in_y0 = ym + waist_h * 0.5;
+        let t_in_y1 = top_y - hb * 0.94;
+        let t_in_rx = (rx_t - st * 0.95).max(32.0);
+        let t_in_ry = ((t_in_y1 - t_in_y0) * 0.5).max(28.0);
+        let top_hole = crate::geometry::ellipse(cx, (t_in_y0 + t_in_y1) * 0.5, t_in_rx, t_in_ry, true);
+
+        let b_in_y0 = bot_y + hb * 0.96;
+        let b_in_y1 = ym - waist_h * 0.5;
+        let b_in_rx = (rx_b - st * 0.96).max(36.0);
+        let b_in_ry = ((b_in_y1 - b_in_y0) * 0.5).max(32.0);
+        let bot_hole = crate::geometry::ellipse(cx, (b_in_y0 + b_in_y1) * 0.5, b_in_rx, b_in_ry, true);
+
+        g.insert('8', normalize_glyph(vec![outer, top_hole, bot_hole], 46.0 * sb, 46.0 * sb));
     }
     // 9
     {
