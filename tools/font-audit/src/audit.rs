@@ -842,7 +842,7 @@ fn check_outlines(font: &Font, r: &mut AuditReport) {
             let is_mark = gname.ends_with(".mark")
                 || gname.ends_with(".cap")
                 || gname.ends_with(".lc")
-                || matches!(gname.as_str(), "uni0300" | "uni0301" | "uni0302" | "uni0303" | "uni0304" | "uni0306" | "uni0307" | "uni0308" | "uni0309" | "uni030A" | "uni030B" | "uni030C" | "uni0323" | "uni0326" | "uni0327" | "uni0328");
+                || matches!(gname.as_str(), "uni0300" | "uni0301" | "uni0302" | "uni0303" | "uni0304" | "uni0306" | "uni0307" | "uni0308" | "uni0309" | "uni030A" | "uni030B" | "uni030C" | "uni031B" | "uni0323" | "uni0326" | "uni0327" | "uni0328");
             if adv == 0 && !is_mark {
                 non_pos_adv.push(gname.clone());
             }

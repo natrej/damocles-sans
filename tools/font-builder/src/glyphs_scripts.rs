@@ -63,6 +63,7 @@ pub fn build_scripts(
         (0x030A, ring(0.0, yt + 52.0, 56.0, 56.0, mw * 0.60, mw * 0.60), true), // ring above
         (0x030B, vec![stroke_line((-70.0, yt), (-2.0, yt + mh), mw * 0.76, 0.0), stroke_line((2.0, yt), (70.0, yt + mh), mw * 0.76, 0.0)], true), // double acute
         (0x030C, vec![stroke_line((-92.0, yt + mh), (0.0, yt), mw * 0.88, 0.0), stroke_line((0.0, yt), (92.0, yt + mh), mw * 0.88, 0.0)], true), // caron
+        (0x031B, vec![arc_stroke(24.0, yt + 16.0, 54.0, 60.0, mw * 0.62, mw * 0.62, -62.0, 68.0)], true), // combining horn (Vietnamese)
         (0x0323, vec![ellipse(0.0, -76.0, dot_r * 0.96, dot_r * 0.96, false)], false), // dot below
         (0x0326, vec![ellipse(4.0, -72.0, lh * 0.42, lh * 0.42, false), stroke_line((10.0, -76.0), (-18.0, -158.0), lh * 0.58, 0.0)], false), // comma below
         (0x0327, vec![stroke_line((0.0, 2.0), (-20.0, -74.0), lh * 0.66, 0.0), arc_stroke(-10.0, -106.0, 54.0, 50.0, lh * 0.58, lh * 0.58, -135.0, 68.0)], false), // cedilla
@@ -615,6 +616,8 @@ pub fn build_scripts(
             stroke_diag_hcut((w - dg * 0.55, h), (dg * 1.05, 0.0), dg),
         ];
         glyphs.insert(0x0423, normalize_glyph(cs, 24.0 * sb, 22.0 * sb));
+        let u_def = glyphs[&0x0423].clone();
+        glyphs.insert(0x040E, with_mark_top(&u_def, "breve", true)); // Ў (Belarusian)
     }
     // Ф (Ef)
     glyphs.insert(0x0424, glyphs[&0x03A6].clone());
@@ -712,6 +715,7 @@ pub fn build_scripts(
     glyphs.insert(0x0456, clone_l('i')); // і
     glyphs.insert(0x0451, with_mark_top(&clone_l('e'), "diaeresis", false)); // ё
     glyphs.insert(0x0457, with_mark_top(&clone_l('i'), "diaeresis", false)); // ї
+    glyphs.insert(0x045E, with_mark_top(&clone_l('y'), "breve", false)); // ў (Belarusian)
     // є
     {
         let (mut cs, adv) = clone_l('c');

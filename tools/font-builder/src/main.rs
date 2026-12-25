@@ -21,8 +21,8 @@ use std::process::ExitCode;
 
 use agl::glyph_name_for_cp;
 use geometry::{
-    contours_to_tt_glyph, py_round, rect, shift_contours, transform_contour,
-    GlyphContours, GlyphDef, TtComponent, TtGlyph,
+    contours_to_tt_glyph, contours_to_tt_glyphs_compatible, py_round, rect, shift_contours,
+    transform_contour, GlyphContours, GlyphDef, TtComponent, TtGlyph,
 };
 use glyphs_arrows::build_arrows;
 use glyphs_diacritics::{build_diacritics_v2, MarkKind};
@@ -259,6 +259,7 @@ fn build_kerning(
 
 struct MasterData {
     glyphs: Vec<BuiltGlyph>,
+    raw_contours: Vec<GlyphContours>,
     cmap: BTreeMap<u32, u16>,
     gname_to_gid: HashMap<String, u16>,
     base_gids: Vec<u16>,
@@ -294,6 +295,7 @@ fn assemble_master(spec: &WeightSpec, is_italic: bool) -> MasterData {
     cp_map.extend(arrows);
 
     let mut glyphs: Vec<BuiltGlyph> = Vec::with_capacity(cp_map.len() + diac.marks.len() + diac.composites.len() + 64);
+    let mut raw_contours: Vec<GlyphContours> = Vec::with_capacity(cp_map.len() + diac.marks.len() + diac.composites.len() + 64);
     let mut cmap: BTreeMap<u32, u16> = BTreeMap::new();
     let mut gname_to_gid: HashMap<String, u16> = HashMap::new();
     let mut seen_names: HashSet<String> = HashSet::new();
@@ -315,6 +317,7 @@ fn assemble_master(spec: &WeightSpec, is_italic: bool) -> MasterData {
     let nd_instr = hint_simple_glyph(&nd_tt);
     max_instr_len = max_instr_len.max(nd_instr.len() as u16);
     let nd_lsb = nd_tt.x_min;
+    raw_contours.push(nd_contours);
     glyphs.push(BuiltGlyph { name: ".notdef".into(), glyph: nd_tt, advance: nd_w as u16, lsb: nd_lsb, instructions: nd_instr });
     seen_names.insert(".notdef".into());
     gname_to_gid.insert(".notdef".into(), 0);
@@ -325,7 +328,9 @@ fn assemble_master(spec: &WeightSpec, is_italic: bool) -> MasterData {
         if seen_names.contains(&gname) { gname = format!("uni{cp:04X}"); }
         seen_names.insert(gname.clone());
 
-        let tt_glyph = contours_to_tt_glyph(&maybe_shear(contours), 0.8);
+        let sheared = maybe_shear(contours);
+        let tt_glyph = contours_to_tt_glyph(&sheared, 0.8);
+        raw_contours.push(sheared);
         let instr = hint_simple_glyph(&tt_glyph);
         max_instr_len = max_instr_len.max(instr.len() as u16);
         let lsb = if tt_glyph.is_empty() { 0 } else { tt_glyph.x_min };
@@ -358,7 +363,9 @@ fn assemble_master(spec: &WeightSpec, is_italic: bool) -> MasterData {
     // 3. Combining Diacritical Marks (U+0300..U+0328, advance = 0, GDEF class 3)
     for (cp, contours, is_top) in &scripts.combining_marks {
         let gname = format!("uni{cp:04X}");
-        let tt_glyph = contours_to_tt_glyph(&maybe_shear(contours), 0.8);
+        let sheared = maybe_shear(contours);
+        let tt_glyph = contours_to_tt_glyph(&sheared, 0.8);
+        raw_contours.push(sheared);
         let lsb = if tt_glyph.is_empty() { 0 } else { tt_glyph.x_min };
         let gid = glyphs.len() as u16;
         cmap.insert(*cp, gid);
@@ -381,7 +388,9 @@ fn assemble_master(spec: &WeightSpec, is_italic: bool) -> MasterData {
     let mut mark_gids: HashMap<&'static str, (u16, (i16, i16, i16, i16))> = HashMap::new();
     for (mk, contours) in &diac.marks {
         let name = mk.name();
-        let tt_glyph = contours_to_tt_glyph(&maybe_shear(contours), 0.8);
+        let sheared = maybe_shear(contours);
+        let tt_glyph = contours_to_tt_glyph(&sheared, 0.8);
+        raw_contours.push(sheared);
         let bbox = (tt_glyph.x_min, tt_glyph.y_min, tt_glyph.x_max, tt_glyph.y_max);
         let lsb = tt_glyph.x_min;
         let gid = glyphs.len() as u16;
@@ -450,6 +459,7 @@ fn assemble_master(spec: &WeightSpec, is_italic: bool) -> MasterData {
         cmap.insert(rec.codepoint, gid);
         gname_to_gid.insert(gname.clone(), gid);
         base_gids.push(gid);
+        raw_contours.push(Vec::new());
         glyphs.push(BuiltGlyph { name: gname, glyph: comp_glyph, advance: base_adv, lsb: x_min, instructions: Vec::new() });
     }
 
@@ -462,6 +472,7 @@ fn assemble_master(spec: &WeightSpec, is_italic: bool) -> MasterData {
         let shift_x = (tf_adv as f64 - *orig_adv as f64) * 0.5;
         let shifted = maybe_shear(&shift_contours(contours, shift_x, 0.0));
         let tt_glyph = contours_to_tt_glyph(&shifted, 0.8);
+        raw_contours.push(shifted);
         let instr = hint_simple_glyph(&tt_glyph);
         max_instr_len = max_instr_len.max(instr.len() as u16);
         let lsb = if tt_glyph.is_empty() { 0 } else { tt_glyph.x_min };
@@ -489,6 +500,7 @@ fn assemble_master(spec: &WeightSpec, is_italic: bool) -> MasterData {
         if let Some((contours, adv)) = cp_map.get(&cp) {
             let shifted = maybe_shear(&shift_contours(contours, 0.0, dy));
             let tt_glyph = contours_to_tt_glyph(&shifted, 0.8);
+            raw_contours.push(shifted);
             let instr = hint_simple_glyph(&tt_glyph);
             max_instr_len = max_instr_len.max(instr.len() as u16);
             let lsb = if tt_glyph.is_empty() { 0 } else { tt_glyph.x_min };
@@ -501,6 +513,7 @@ fn assemble_master(spec: &WeightSpec, is_italic: bool) -> MasterData {
 
     MasterData {
         glyphs,
+        raw_contours,
         cmap,
         gname_to_gid,
         base_gids,
@@ -566,6 +579,64 @@ fn write_font_file(out_dir: &Path, file_name: &str, bytes: &[u8]) -> Result<(), 
     fs::write(out_dir.join(file_name), bytes).map_err(|e| e.to_string())
 }
 
+fn sync_compatible_masters(masters: &mut [MasterData], max_err: f64) {
+    if masters.len() != 4 {
+        return;
+    }
+    let ng = masters[0].glyphs.len();
+    for gid in 0..ng {
+        if masters.iter().any(|m| m.glyphs[gid].glyph.is_empty() || m.glyphs[gid].glyph.is_composite()) {
+            continue;
+        }
+        let raw_refs: [&[geometry::Contour]; 4] = [
+            &masters[0].raw_contours[gid],
+            &masters[1].raw_contours[gid],
+            &masters[2].raw_contours[gid],
+            &masters[3].raw_contours[gid],
+        ];
+        if let Some([g0, g1, g2, g3]) = contours_to_tt_glyphs_compatible(&raw_refs, max_err) {
+            let new_gs = [g0, g1, g2, g3];
+            for (k, tt) in new_gs.into_iter().enumerate() {
+                let instr = if masters[k].glyphs[gid].instructions.is_empty() {
+                    Vec::new()
+                } else {
+                    hint_simple_glyph(&tt)
+                };
+                masters[k].max_instr_len = masters[k].max_instr_len.max(instr.len() as u16);
+                let lsb = if tt.is_empty() { 0 } else { tt.x_min };
+                masters[k].glyphs[gid].glyph = tt;
+                masters[k].glyphs[gid].lsb = lsb;
+                masters[k].glyphs[gid].instructions = instr;
+            }
+        }
+    }
+    // Recompute composite glyph bboxes and lsb strictly from synchronized component bboxes
+    for m in masters.iter_mut() {
+        for gid in 0..ng {
+            if !m.glyphs[gid].glyph.is_composite() {
+                continue;
+            }
+            let comps = m.glyphs[gid].glyph.components.clone();
+            let mut x_min = i16::MAX;
+            let mut y_min = i16::MAX;
+            let mut x_max = i16::MIN;
+            let mut y_max = i16::MIN;
+            for c in comps {
+                let cg = &m.glyphs[c.glyph_id as usize].glyph;
+                x_min = x_min.min(cg.x_min.saturating_add(c.dx));
+                y_min = y_min.min(cg.y_min.saturating_add(c.dy));
+                x_max = x_max.max(cg.x_max.saturating_add(c.dx));
+                y_max = y_max.max(cg.y_max.saturating_add(c.dy));
+            }
+            m.glyphs[gid].glyph.x_min = x_min;
+            m.glyphs[gid].glyph.y_min = y_min;
+            m.glyphs[gid].glyph.x_max = x_max;
+            m.glyphs[gid].glyph.y_max = y_max;
+            m.glyphs[gid].lsb = x_min;
+        }
+    }
+}
+
 fn main() -> ExitCode {
     let args: Vec<String> = env::args().collect();
     let mut out_dir = PathBuf::from("dist");
@@ -581,12 +652,13 @@ fn main() -> ExitCode {
     }
 
     let ps_family = FAMILY_NAME.replace(' ', "");
-    let mut roman_masters: Vec<MasterData> = Vec::with_capacity(4);
+    let mut roman_masters: Vec<MasterData> = WEIGHTS.iter().map(|spec| assemble_master(spec, false)).collect();
+    sync_compatible_masters(&mut roman_masters, 0.8);
 
-    // 1. Build 4 static Roman weights (hinted!)
-    for spec in WEIGHTS {
-        let m = assemble_master(spec, false);
-        let (gdef, gsub, gpos, legacy_pairs) = build_otl_for_master(spec, &m);
+    // 1. Build 4 static Roman weights (hinted, point-compatible with VF!)
+    for (idx, spec) in WEIGHTS.iter().enumerate() {
+        let m = &roman_masters[idx];
+        let (gdef, gsub, gpos, legacy_pairs) = build_otl_for_master(spec, m);
         let hinting = build_hinting_tables(spec, m.max_instr_len);
         let bytes = serialize_ttf(
             spec,
@@ -615,7 +687,6 @@ fn main() -> ExitCode {
             "Built {:<30} ({} glyphs, {} comp, {} cmap, {} kern, {:.1} KB)",
             fname, m.glyphs.len(), m.composites_count, m.cmap.len(), legacy_pairs.len(), bytes.len() as f64 / 1024.0
         );
-        roman_masters.push(m);
     }
 
     // 2. Build 4 static Geometric Oblique/Italic weights (hinted!)

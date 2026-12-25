@@ -164,7 +164,7 @@ pub fn render_all(dist_dir: &Path, scale: f64) -> Result<(), String> {
         );
         sc.text(
             &mut r_reg, &mut c, 64.0, yb + 232.0,
-            "780 glyphs  •  9 fonts (4 Roman, 4 Italic, 1 Variable [wght])  •  Hinted (cvt/fpgm/prep)  •  GPOS [kern,mark,mkmk]  •  0 FAIL",
+            "783 glyphs  •  9 fonts (4 Roman, 4 Italic, 1 Variable [wght] 780/780)  •  Hinted (cvt/fpgm/prep)  •  GPOS [kern,mark,mkmk]  •  0 FAIL",
             15.0, 0.7, [96, 128, 158], true, false, false,
         );
 
@@ -225,16 +225,16 @@ pub fn render_all(dist_dir: &Path, scale: f64) -> Result<(), String> {
         let mut c = sc.canvas(1440, 820, [10, 15, 22]);
         sc.rect(&mut c, 56, 66, 1384, 67, [34, 48, 66]);
         sc.rect(&mut c, 56, 65, 280, 68, [225, 176, 98]);
-        sc.text(&mut r_semi, &mut c, 56.0, 48.0, "DAMOCLES SANS V0.300 — REWORKED '2,3,4,7,8', GREEK, CYRILLIC, VIETNAMESE & ITALIC", 16.0, 1.8, [225, 176, 98], true, false, false);
+        sc.text(&mut r_semi, &mut c, 56.0, 48.0, "DAMOCLES SANS V0.300 — REWORKED DIGITS 0–9, GREEK, CYRILLIC, VIETNAMESE & ITALIC", 16.0, 1.8, [225, 176, 98], true, false, false);
 
         let mut yy = 128.0;
-        sc.text(&mut r_reg, &mut c, 56.0, yy, "REWORKED DIGITS '2 3 4 7 8' (SINGLE-OUTER, 0 OVERLAPS) — REGULAR / SEMIBOLD / BOLD / ITALIC / BOLD ITALIC", 12.0, 1.4, [110, 136, 162], true, false, false);
-        sc.text(&mut r_reg, &mut c, 64.0, yy + 104.0, "23478", 88.0, 10.0, [238, 245, 252], true, false, false);
-        sc.text(&mut r_semi, &mut c, 460.0, yy + 104.0, "8", 96.0, 0.0, [225, 176, 98], true, false, false);
-        sc.text(&mut r_bold, &mut c, 580.0, yy + 104.0, "3", 96.0, 0.0, [225, 176, 98], true, false, false);
-        sc.text(&mut r_ital, &mut c, 700.0, yy + 104.0, "2", 96.0, 0.0, [160, 212, 245], true, false, false);
-        sc.text(&mut r_bita, &mut c, 820.0, yy + 104.0, "4", 96.0, 0.0, [160, 212, 245], true, false, false);
-        sc.text(&mut r_bold, &mut c, 960.0, yy + 104.0, "23:47", 84.0, 4.0, [238, 245, 252], true, true, false);
+        sc.text(&mut r_reg, &mut c, 56.0, yy, "ALL 10 DIGITS '0–9' (0 OVERLAPS, 780/780 GVAR) — REGULAR / SEMIBOLD / BOLD / ITALIC / BOLD ITALIC", 12.0, 1.4, [110, 136, 162], true, false, false);
+        sc.text(&mut r_reg, &mut c, 64.0, yy + 104.0, "0123456789", 72.0, 6.0, [238, 245, 252], true, false, false);
+        sc.text(&mut r_semi, &mut c, 620.0, yy + 104.0, "5", 92.0, 0.0, [225, 176, 98], true, false, false);
+        sc.text(&mut r_bold, &mut c, 720.0, yy + 104.0, "6", 92.0, 0.0, [225, 176, 98], true, false, false);
+        sc.text(&mut r_ital, &mut c, 830.0, yy + 104.0, "9", 92.0, 0.0, [160, 212, 245], true, false, false);
+        sc.text(&mut r_bita, &mut c, 940.0, yy + 104.0, "8", 92.0, 0.0, [160, 212, 245], true, false, false);
+        sc.text(&mut r_bold, &mut c, 1060.0, yy + 104.0, "23:47", 78.0, 3.0, [238, 245, 252], true, true, false);
         sc.rect(&mut c, 56, (yy + 128.0) as i32, 1384, (yy + 129.0) as i32, [22, 32, 46]);
         yy += 174.0;
 
@@ -292,6 +292,160 @@ pub fn render_all(dist_dir: &Path, scale: f64) -> Result<(), String> {
         let p = spec_dir.join("specimen_glyph_map.png");
         c.save_png(&p)?;
         println!("Rendered {} ({} codepoints, {}x{})", p.display(), cps.len(), c.width, c.height);
+    }
+
+    // 5. Long-form multi-script paragraph proofing sheet (Latin, Greek, Cyrillic, Vietnamese, 0-9)
+    {
+        let mut c = sc.canvas(1440, 1080, [248, 249, 251]);
+        sc.text(
+            &mut r_semi, &mut c, 56.0, 48.0,
+            "Damocles Sans v0.300 — Long-Form Paragraph & Cross-Script Proofing",
+            20.0, 0.0, [20, 28, 40], true, false, false,
+        );
+        sc.rect(&mut c, 56, 66, 1384, 67, [208, 216, 226]);
+
+        let draw_block = |sc: Sc,
+                          c: &mut Canvas,
+                          lbl_r: &mut FontRenderer,
+                          txt_r: &mut FontRenderer,
+                          x: f64,
+                          y: f64,
+                          label: &str,
+                          px: f64,
+                          leading: f64,
+                          lines: &[&str],
+                          col: [u8; 3]| -> f64 {
+            sc.text(lbl_r, c, x, y, label, 11.0, 1.4, [96, 112, 132], true, false, false);
+            let mut ly = y + px + 10.0;
+            for line in lines {
+                sc.text(txt_r, c, x, ly, line, px, 0.0, col, true, false, true);
+                ly += leading;
+            }
+            ly + 14.0
+        };
+
+        let mut yy = 98.0;
+        yy = draw_block(
+            sc, &mut c, &mut r_semi, &mut r_reg, 56.0, yy,
+            "LATIN / ENGLISH — REGULAR 18PX (LINE HEIGHT 1.42)",
+            18.0, 25.5,
+            &[
+                "At 04:15 UTC on 25 December 2038, orbital telemetry confirmed six new vectors crossing sector 7-B.",
+                "“Do not confuse restraint with weakness,” the envoy told the council—“verify 0123456789 before issuing",
+                "any final directive.” Official office memos cited conflict resolution, fluid logistics, and flight safety.",
+                "AVATAR, TREATY, WARFARE, To, Va, We, Yo, L’état, ’twas—balanced rhythm across caps, lowercase & numerals.",
+            ],
+            [22, 30, 42],
+        );
+
+        sc.rect(&mut c, 56, yy as i32 - 8, 1384, yy as i32 - 7, [220, 226, 234]);
+        yy += 16.0;
+        let _ = draw_block(
+            sc, &mut c, &mut r_semi, &mut r_reg, 56.0, yy,
+            "LATIN — REGULAR 15PX (BODY TEXT)",
+            15.0, 22.0,
+            &[
+                "Damocles Sans is a zero-dependency Rust geometric sans-serif built on",
+                "a 1000 UPM grid with optical overshoots (±13 caps / ±10 lowercase) and",
+                "780/780 compatible gvar interpolation across weights 400 to 700. All ten",
+                "lining digits (0, 1, 2, 3, 4, 5, 6, 7, 8, 9) use clean non-overlapping contours.",
+            ],
+            [32, 42, 56],
+        );
+        yy = draw_block(
+            sc, &mut c, &mut r_semi, &mut r_ital, 740.0, yy,
+            "LATIN — ITALIC OBLIQUE 10° 15PX",
+            15.0, 22.0,
+            &[
+                "“We monitor twelve stations across Europe and Asia,” the briefing",
+                "read. Coordinates 54.6872° N, 25.2797° E remained quiet at 23:47 UTC.",
+                "Ligatures (office, conflict, fluid, flight), fractions (¼ ½ ¾), and math",
+                "symbols (12 − 5 ≠ 8, ≤ ≥ ± × ÷) stay crisp even at compact UI sizes.",
+            ],
+            [40, 56, 74],
+        );
+
+        sc.rect(&mut c, 56, yy as i32 - 4, 1384, yy as i32 - 3, [220, 226, 234]);
+        yy += 20.0;
+        yy = draw_block(
+            sc, &mut c, &mut r_semi, &mut r_reg, 56.0, yy,
+            "GREEK (ΕΛΛΗΝΙΚΑ) — REGULAR 18PX & SEMIBOLD 18PX",
+            18.0, 26.0,
+            &[
+                "Η Ελλάδα διατηρεί σταθερή συνεργασία με την Αθήνα, τη Θεσσαλονίκη και την Κρήτη.",
+                "Ορισμός ζήτα (ζ) και ξι (ξ): ζώνη ασφαλείας, εξέλιξη, άμεση ένδειξη, ήλιος, όριο, ώρα.",
+                "ΑΒΓΔΕΖΗΘΙΚΛΜΝΞΟΠΡΣΤΥΦΧΨΩ  •  αβγδεζηθικλμνξοπρςστυφχψω  •  ΆάΈέΉήΊίΌόΎύΏώ",
+            ],
+            [20, 34, 52],
+        );
+        yy = draw_block(
+            sc, &mut c, &mut r_reg, &mut r_semi, 56.0, yy - 8.0,
+            "",
+            16.0, 24.0,
+            &[
+                "Στρατηγική εκτίμηση 2038: 0123456789 — έλεγχος ζεύξης, εξαίρεση, ισορροπία και ειρήνη.",
+            ],
+            [32, 82, 128],
+        );
+
+        sc.rect(&mut c, 56, yy as i32 - 6, 1384, yy as i32 - 5, [220, 226, 234]);
+        yy += 18.0;
+        yy = draw_block(
+            sc, &mut c, &mut r_semi, &mut r_reg, 56.0, yy,
+            "CYRILLIC (КИРИЛЛИЦА) — REGULAR 18PX & MEDIUM 16PX",
+            18.0, 26.0,
+            &[
+                "Орбитальный мониторинг: Беларусь, Россия, Украина — Киев, Минск, Москва (2038).",
+                "Проверка редких букв: Ёё, Єє, Іі, Її, Ґґ, Д, Ж, Й, Ц, Ч, Ш, Щ, Ъ, Ы, Ь, Э, Ю, Я.",
+                "Сводка 04:15: системы 0123456789 работают штатно; отклонений не обнаружено.",
+            ],
+            [22, 30, 42],
+        );
+        yy = draw_block(
+            sc, &mut c, &mut r_semi, &mut r_med, 56.0, yy - 8.0,
+            "",
+            16.0, 24.0,
+            &[
+                "ДИПЛОМАТИЯ И СТАБИЛЬНОСТЬ — ТОЧНЫЕ КОНТУРЫ, ЧЁТКИЙ КЕРНИНГ, СБАЛАНСИРОВАННЫЙ РИТМ.",
+            ],
+            [40, 56, 74],
+        );
+
+        sc.rect(&mut c, 56, yy as i32 - 6, 1384, yy as i32 - 5, [220, 226, 234]);
+        yy += 18.0;
+        yy = draw_block(
+            sc, &mut c, &mut r_semi, &mut r_reg, 56.0, yy,
+            "VIETNAMESE (TIẾNG VIỆT) — REGULAR 18PX & BOLD 16PX",
+            18.0, 26.5,
+            &[
+                "Hệ thống giám sát toàn cầu hoạt động ổn định lúc 23:47 ngày 25 tháng 12 năm 2038.",
+                "Kiểm tra dấu chồng: Tiếng Việt, Ơơ Ưư Đđ, nặng nhẹ, sắc huyền hỏi ngã: ệ ộ ử ắ ồ ữ ậ ằ ỳ ỹ.",
+                "Báo cáo trực tuyến: 0123456789 — đầy đủ dấu thanh, rõ ràng ở cả kích thước nhỏ và lớn.",
+            ],
+            [22, 30, 42],
+        );
+        yy = draw_block(
+            sc, &mut c, &mut r_semi, &mut r_bold, 56.0, yy - 8.0,
+            "",
+            16.0, 24.0,
+            &[
+                "ĐỘ RÕ NÉT CAO: Ấ Ầ Ẩ Ẫ Ậ  •  Ế Ề Ể Ễ Ệ  •  Ố Ồ Ổ Ỗ Ộ  •  Ớ Ờ Ở Ỡ Ợ  •  Ứ Ừ Ử Ữ Ự",
+            ],
+            [140, 92, 24],
+        );
+
+        sc.rect(&mut c, 56, yy as i32 + 4, 1384, yy as i32 + 5, [220, 226, 234]);
+        let ny = yy + 44.0;
+        sc.text(&mut r_reg, &mut c, 56.0, ny - 22.0, "ALL 10 NON-OVERLAPPING DIGITS ACROSS EVERY WEIGHT & STYLE", 11.0, 1.4, [96, 112, 132], true, false, false);
+        sc.text(&mut r_reg, &mut c, 56.0, ny + 22.0, "0123456789", 36.0, 2.0, [20, 28, 40], true, false, false);
+        sc.text(&mut r_med, &mut c, 325.0, ny + 22.0, "0123456789", 36.0, 2.0, [20, 28, 40], true, false, false);
+        sc.text(&mut r_semi, &mut c, 594.0, ny + 22.0, "0123456789", 36.0, 2.0, [20, 28, 40], true, false, false);
+        sc.text(&mut r_bold, &mut c, 863.0, ny + 22.0, "0123456789", 36.0, 2.0, [20, 28, 40], true, false, false);
+        sc.text(&mut r_bita, &mut c, 1132.0, ny + 22.0, "0123456789", 36.0, 2.0, [32, 82, 128], true, false, false);
+
+        let p = spec_dir.join("specimen_paragraphs.png");
+        c.save_png(&p)?;
+        println!("Rendered {} ({}x{})", p.display(), c.width, c.height);
     }
 
     Ok(())

@@ -245,7 +245,7 @@ pub fn build_gvar(masters: &[&[BuiltGlyph]; 4]) -> (Vec<u8>, usize, usize) {
         gvd.u16(1); // tupleVariationCount = 1 (no shared point numbers)
         gvd.u16(4 + 4); // dataOffset = header(4) + 1 TupleVariationHeader(4) = 8
         gvd.u16(serial.len() as u16);
-        gvd.u16(0x0002); // tupleIndex = shared tuple #2 (+1.0)
+        gvd.u16(0x2000 | 0x0002); // tupleIndex = PRIVATE_POINT_NUMBERS | shared tuple #2 (+1.0)
         gvd.bytes(&serial);
         // Pad to even byte boundary for short gvar offsets
         if gvd.0.len() % 2 != 0 {

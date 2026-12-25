@@ -913,3 +913,317 @@ pub fn contours_to_tt_glyph(contours: &[Contour], max_err: f64) -> TtGlyph {
         has_overlap,
     }
 }
+
+fn sorted_extrema_ts(p0: Point, p1: Point, p2: Point, p3: Point) -> Vec<f64> {
+    let mut ts = Vec::with_capacity(4);
+    axis_extrema_ts(p0.0, p1.0, p2.0, p3.0, &mut ts);
+    axis_extrema_ts(p0.1, p1.1, p2.1, p3.1, &mut ts);
+    ts.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+    ts.dedup_by(|a, b| (*a - *b).abs() < 1e-3);
+    ts
+}
+
+fn split_cubic_at_ts(
+    p0: Point,
+    p1: Point,
+    p2: Point,
+    p3: Point,
+    ts: &[f64],
+) -> Vec<(Point, Point, Point, Point)> {
+    let mut out = Vec::with_capacity(ts.len() + 1);
+    let mut cur = (p0, p1, p2, p3);
+    let mut prev_t = 0.0;
+    for &t in ts {
+        let clamped = t.clamp(prev_t + 1e-4, 1.0 - 1e-4);
+        let local_t = (clamped - prev_t) / (1.0 - prev_t);
+        let (left, right) = split_cubic(cur.0, cur.1, cur.2, cur.3, local_t);
+        out.push(left);
+        cur = right;
+        prev_t = clamped;
+    }
+    out.push(cur);
+    out
+}
+
+fn cubic_to_quads_compat(
+    segs: [(Point, Point, Point, Point); 4],
+    max_err: f64,
+    depth: u8,
+    outs: &mut [Vec<(Point, Point)>; 4],
+) {
+    let mut ctrls = [(0.0, 0.0); 4];
+    let mut all_ok = true;
+    for k in 0..4 {
+        let (p0, p1, p2, p3) = segs[k];
+        let (c, err) = cubic_approx_quadratic(p0, p1, p2, p3);
+        ctrls[k] = c;
+        if err > max_err {
+            all_ok = false;
+        }
+    }
+    if all_ok || depth >= 8 {
+        for k in 0..4 {
+            let (p0, _, _, p3) = segs[k];
+            let min_x = p0.0.min(p3.0);
+            let max_x = p0.0.max(p3.0);
+            let min_y = p0.1.min(p3.1);
+            let max_y = p0.1.max(p3.1);
+            let clamped = (ctrls[k].0.clamp(min_x, max_x), ctrls[k].1.clamp(min_y, max_y));
+            outs[k].push((clamped, p3));
+        }
+    } else {
+        let mut lefts = [((0.0, 0.0), (0.0, 0.0), (0.0, 0.0), (0.0, 0.0)); 4];
+        let mut rights = lefts;
+        for k in 0..4 {
+            let (l, r) = split_cubic(segs[k].0, segs[k].1, segs[k].2, segs[k].3, 0.5);
+            lefts[k] = l;
+            rights[k] = r;
+        }
+        cubic_to_quads_compat(lefts, max_err, depth + 1, outs);
+        cubic_to_quads_compat(rights, max_err, depth + 1, outs);
+    }
+}
+
+fn cmd_kind(cmd: Cmd) -> u8 {
+    match cmd {
+        Cmd::MoveTo(_) => 0,
+        Cmd::LineTo(_) => 1,
+        Cmd::CurveTo(_, _, _) => 2,
+        Cmd::ClosePath => 3,
+    }
+}
+
+/// Convert 4 compatible cubic contour masters into TrueType glyphs with guaranteed identical
+/// contour count, point count, and on-curve flag sequence for 100% `gvar` interpolation.
+/// Returns `None` if the masters' contour/command topology differs.
+pub fn contours_to_tt_glyphs_compatible(
+    masters: &[&[Contour]; 4],
+    max_err: f64,
+) -> Option<[TtGlyph; 4]> {
+    let nc = masters[0].len();
+    for k in 1..4 {
+        if masters[k].len() != nc {
+            return None;
+        }
+    }
+    for ci in 0..nc {
+        let cl = masters[0][ci].len();
+        for k in 1..4 {
+            if masters[k][ci].len() != cl {
+                return None;
+            }
+            for i in 0..cl {
+                if cmd_kind(masters[0][ci][i]) != cmd_kind(masters[k][ci][i]) {
+                    return None;
+                }
+            }
+        }
+    }
+
+    let mut all_tt: [Vec<Vec<TtPoint>>; 4] = [Vec::new(), Vec::new(), Vec::new(), Vec::new()];
+
+    for ci in 0..nc {
+        let cl = masters[0][ci].len();
+        if cl == 0 {
+            continue;
+        }
+        let mut pts: [Vec<TtPoint>; 4] = [Vec::new(), Vec::new(), Vec::new(), Vec::new()];
+        let mut curs = [(0.0, 0.0); 4];
+        let mut quad_runs: [Vec<(Point, Point)>; 4] = [Vec::new(), Vec::new(), Vec::new(), Vec::new()];
+
+        let flush_all = |runs: &mut [Vec<(Point, Point)>; 4], outs: &mut [Vec<TtPoint>; 4]| {
+            let n = runs[0].len();
+            if n == 0 {
+                return;
+            }
+            for i in 0..n {
+                let mut ics = [TtPoint { x: 0, y: 0, on_curve: false }; 4];
+                let mut iends = [TtPoint { x: 0, y: 0, on_curve: true }; 4];
+                for k in 0..4 {
+                    let (c, end) = runs[k][i];
+                    ics[k] = TtPoint { x: py_round(c.0) as i16, y: py_round(c.1) as i16, on_curve: false };
+                    iends[k] = TtPoint { x: py_round(end.0) as i16, y: py_round(end.1) as i16, on_curve: true };
+                    outs[k].push(ics[k]);
+                }
+                let mut can_elide = i + 1 < n;
+                if can_elide {
+                    for k in 0..4 {
+                        let next_c = runs[k][i + 1].0;
+                        let mid_x = (ics[k].x as f64 + py_round(next_c.0)) * 0.5;
+                        let mid_y = (ics[k].y as f64 + py_round(next_c.1)) * 0.5;
+                        if (mid_x - iends[k].x as f64).abs() > 0.51
+                            || (mid_y - iends[k].y as f64).abs() > 0.51
+                        {
+                            can_elide = false;
+                            break;
+                        }
+                    }
+                }
+                if !can_elide {
+                    for k in 0..4 {
+                        outs[k].push(iends[k]);
+                    }
+                }
+            }
+            for k in 0..4 {
+                runs[k].clear();
+            }
+        };
+
+        for idx in 0..cl {
+            match masters[0][ci][idx] {
+                Cmd::MoveTo(_) => {
+                    for k in 0..4 {
+                        if let Cmd::MoveTo(p) = masters[k][ci][idx] {
+                            curs[k] = p;
+                            pts[k].push(TtPoint {
+                                x: py_round(p.0) as i16,
+                                y: py_round(p.1) as i16,
+                                on_curve: true,
+                            });
+                        }
+                    }
+                }
+                Cmd::LineTo(_) => {
+                    flush_all(&mut quad_runs, &mut pts);
+                    for k in 0..4 {
+                        if let Cmd::LineTo(p) = masters[k][ci][idx] {
+                            pts[k].push(TtPoint {
+                                x: py_round(p.0) as i16,
+                                y: py_round(p.1) as i16,
+                                on_curve: true,
+                            });
+                            curs[k] = p;
+                        }
+                    }
+                }
+                Cmd::CurveTo(_, _, _) => {
+                    let mut cubics = [((0.0, 0.0), (0.0, 0.0), (0.0, 0.0), (0.0, 0.0)); 4];
+                    let mut ts_all: [Vec<f64>; 4] = [Vec::new(), Vec::new(), Vec::new(), Vec::new()];
+                    let mut ref_k = 0usize;
+                    for k in 0..4 {
+                        if let Cmd::CurveTo(c1, c2, p3) = masters[k][ci][idx] {
+                            cubics[k] = (curs[k], c1, c2, p3);
+                            ts_all[k] = sorted_extrema_ts(curs[k], c1, c2, p3);
+                            if ts_all[k].len() > ts_all[ref_k].len() {
+                                ref_k = k;
+                            }
+                            curs[k] = p3;
+                        }
+                    }
+                    let target_n = ts_all[ref_k].len();
+                    let ref_ts = ts_all[ref_k].clone();
+                    let mut splits: [Vec<(Point, Point, Point, Point)>; 4] =
+                        [Vec::new(), Vec::new(), Vec::new(), Vec::new()];
+                    for k in 0..4 {
+                        let chosen: Vec<f64> = if ts_all[k].len() == target_n {
+                            ts_all[k].clone()
+                        } else {
+                            let mut v: Vec<f64> = Vec::with_capacity(target_n);
+                            for &rt in &ref_ts {
+                                let best = ts_all[k]
+                                    .iter()
+                                    .copied()
+                                    .filter(|&cand| (cand - rt).abs() < 0.12 && v.last().map_or(true, |&prev| cand > prev + 1e-3))
+                                    .min_by(|a, b| (a - rt).abs().partial_cmp(&(b - rt).abs()).unwrap_or(std::cmp::Ordering::Equal));
+                                v.push(best.unwrap_or(rt));
+                            }
+                            v
+                        };
+                        splits[k] = split_cubic_at_ts(cubics[k].0, cubics[k].1, cubics[k].2, cubics[k].3, &chosen);
+                    }
+                    let sub_n = splits[0].len();
+                    for s in 0..sub_n {
+                        let mut seg_out: [Vec<(Point, Point)>; 4] = [Vec::new(), Vec::new(), Vec::new(), Vec::new()];
+                        cubic_to_quads_compat(
+                            [splits[0][s], splits[1][s], splits[2][s], splits[3][s]],
+                            max_err,
+                            0,
+                            &mut seg_out,
+                        );
+                        for k in 0..4 {
+                            quad_runs[k].extend(seg_out[k].iter().copied());
+                        }
+                    }
+                }
+                Cmd::ClosePath => {
+                    flush_all(&mut quad_runs, &mut pts);
+                }
+            }
+        }
+
+        // Deduplicate index i ONLY if ALL 4 masters collapse identically
+        let npts = pts[0].len();
+        let mut clean: [Vec<TtPoint>; 4] = [Vec::new(), Vec::new(), Vec::new(), Vec::new()];
+        for i in 0..npts {
+            let all_dup = clean[0].last().is_some()
+                && (0..4).all(|k| {
+                    let prev = clean[k].last().unwrap();
+                    prev.x == pts[k][i].x && prev.y == pts[k][i].y
+                });
+            if all_dup {
+                for k in 0..4 {
+                    let prev = clean[k].last_mut().unwrap();
+                    if !prev.on_curve && pts[k][i].on_curve {
+                        prev.on_curve = true;
+                    }
+                }
+                continue;
+            }
+            for k in 0..4 {
+                clean[k].push(pts[k][i]);
+            }
+        }
+        while clean[0].len() > 1 {
+            let all_wrap = (0..4).all(|k| {
+                let first = clean[k][0];
+                let last = *clean[k].last().unwrap();
+                first.x == last.x && first.y == last.y
+            });
+            if all_wrap {
+                for k in 0..4 {
+                    let last = clean[k].pop().unwrap();
+                    if !clean[k][0].on_curve && last.on_curve {
+                        clean[k][0].on_curve = true;
+                    }
+                }
+            } else {
+                break;
+            }
+        }
+        if clean[0].len() >= 3 {
+            for k in 0..4 {
+                all_tt[k].push(std::mem::take(&mut clean[k]));
+            }
+        }
+    }
+
+    let build_one = |cs: Vec<Vec<TtPoint>>| -> TtGlyph {
+        let mut x_min = i16::MAX;
+        let mut y_min = i16::MAX;
+        let mut x_max = i16::MIN;
+        let mut y_max = i16::MIN;
+        let mut any = false;
+        for c in &cs {
+            for p in c {
+                any = true;
+                x_min = x_min.min(p.x);
+                y_min = y_min.min(p.y);
+                x_max = x_max.max(p.x);
+                y_max = y_max.max(p.y);
+            }
+        }
+        if !any {
+            return TtGlyph::empty();
+        }
+        let has_overlap = contour_has_overlap(&cs);
+        TtGlyph { contours: cs, components: Vec::new(), x_min, y_min, x_max, y_max, has_overlap }
+    };
+
+    Some([
+        build_one(std::mem::take(&mut all_tt[0])),
+        build_one(std::mem::take(&mut all_tt[1])),
+        build_one(std::mem::take(&mut all_tt[2])),
+        build_one(std::mem::take(&mut all_tt[3])),
+    ])
+}

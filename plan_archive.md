@@ -84,3 +84,15 @@ Result audited with `damocles-audit --strict` across all 9 fonts (`4 Roman`, `4 
 - [x] Add GitHub Actions CI workflow (`.github/workflows/ci.yml`) running `cargo build --release --workspace`, `damocles-builder`, and `damocles-audit --strict`
 - [x] Regenerate and visually inspect all 4 v0.300 specimens (`specimen_hero.png`, `specimen_sizes_kerning.png`, `specimen_v0300_highlights.png`, `specimen_glyph_map.png`), removing superseded `specimen_v0200_highlights.png`
 - [x] Intentionally defer destructive curved-Bézier boolean union (overlapping contours carry `OVERLAP_SIMPLE` `0x40` to preserve variable font compatibility)
+
+---
+
+## Phase 5 — 100% Variable Font `gvar`, Digits `0–9` Polish, Paragraph Proofing & External Shaper Validation *(Completed 2026-12-25)*
+- [x] Implement synchronized multi-master `Cu2Qu` (`contours_to_tt_glyphs_compatible` in `geometry.rs` + `sync_compatible_masters` in `main.rs`) achieving **`780/780` (100%) `gvar` compatibility** across all 4 Roman masters and `DamoclesSans[wght].ttf` (`16,030` exact points each)
+- [x] Fix critical `gvar` `TupleVariationHeader.tupleIndex` bug (`0x2000 | 0x0002` `PRIVATE_POINT_NUMBERS`) caught by HarfBuzz/FontTools so variable weight interpolation (`400 → 550 → 700`) actually applies in real shapers (exact match to static Bold `eight adv = (558, 40)`)
+- [x] Fix reproducible `head` Mac-1904 epoch timestamps (`3_881_030_400` = `2026-12-25T00:00:00Z`) eliminating all 20 FontTools timestamp warnings
+- [x] Polish remaining digits `0` (sleek oval), `1` (6-pt single contour), `5` (single smooth non-overlapping contour, fixed neck thickness), and `6`/`9` (exact 180° rotational twins, ray-ellipse tangent spine, 0 overlaps) — all 10 digits (`0–9` + `.tf`) now have `0` overlaps (`420–431/780` total overlapping glyphs, down from `440–451`)
+- [x] Add multi-script long-form paragraph proofing specimen (`specimen_paragraphs.png`, `2880×2160`) covering Latin, Italic, Greek, Cyrillic, Vietnamese, and `0–9` across weights
+- [x] Add `U+031B` (combining horn), `U+040E` (`Ў`), and `U+045E` (`ў`) (`783` glyphs / `737` cmap) so Fontconfig natively detects both **Vietnamese (`vi`)** and **Belarusian (`be`)** alongside `el`, `ro`, `ru`, `uk`
+- [x] Exempt `uni031B` from positive advance width check in `audit.rs`
+- [x] Verify all 9 fonts with **HarfBuzz 8.3.0** (`kern`, `liga`, `frac`, `tnum`, `case`, `mark`, `mkmk`, VF `wght=400/550/700`), **FontTools 4.46.0** (19/19 tables, zero warnings), **`fc-validate` / `fc-query`** (`ALL 9 OK`), and `damocles-audit --strict` (`0 FAIL, 33 WARN, 225 PASS`)

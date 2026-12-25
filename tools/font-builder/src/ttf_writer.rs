@@ -538,8 +538,9 @@ pub fn serialize_ttf(
     head.u32(0x5F0F_3CF5);
     head.u16(0x0003);
     head.u16(UPM);
-    head.i64(0);
-    head.i64(0);
+    // Reproducible Mac-1904 epoch timestamp (2026-12-25T00:00:00Z)
+    head.i64(3_881_030_400);
+    head.i64(3_881_030_400);
     head.i16(g_xmin);
     head.i16(g_ymin);
     head.i16(g_xmax);
