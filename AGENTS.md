@@ -3,12 +3,12 @@
 Rules and conventions for all work in this repository.
 
 ## Language & Tooling
-- **Rust-only from here on.** Write all new tooling, font builders, validators, auditors, renderers, and automation in Rust.
-- Do **not** add new Python scripts or Python dependencies. Existing Python files (`build.py`, `font/*.py`, `tests/validate_font.py`) are kept only as historical v0.100 reference until the Rust pipeline fully replaces them.
+- **Rust-only.** All tooling, font builders, validators, auditors, renderers, and automation are written in Rust.
 - **Zero/minimal dependencies.** Prefer `std`-only Rust crates where practical so builds stay fast, reproducible, and offline-friendly. Only introduce external crates with clear justification.
 - Workspace commands:
   - Build fonts: `cargo run --release -p damocles-builder`
-  - Audit fonts: `cargo run --release -p damocles-audit`
+  - Audit fonts (CI gate): `cargo run --release -p damocles-audit -- --strict`
+  - Render specimens: `cargo run --release -p damocles-audit -- --specimens dist`
 
 ## Quality & Verification
 - Every change that modifies generated `.ttf` output must be verified with `damocles-audit` against all 4 weights (`Regular`, `Medium`, `SemiBold`, `Bold`).

@@ -50,3 +50,16 @@ Result audited with `damocles-audit` across all 4 weights (`Regular`, `Medium`, 
 - [x] Add `zero.tf..nine.tf` tabular figures (`tnum`) and `*.case` shifted punctuation (`case`)
 - [x] Add pure-Rust `--preview` scanline rasterizer and OTL feature tag validation to `damocles-audit`
 - [x] Bump version to `0.200` and visually verify redesigned glyphs
+
+---
+
+## Phase 3 — Tooling, Specimens & Release (v0.200) *(Completed 2026-12-25)*
+- [x] Build zero-dependency Rust PNG encoder (`png.rs`: Sub filter + fixed-Huffman LZ77 deflate + Adler-32/CRC-32)
+- [x] Build 4×4 supersampled AA TrueType rasterizer (`raster.rs`: composites, `kern`, `tnum`, `liga`)
+- [x] Regenerate all v0.200 specimens in pure Rust (`specimen.rs`): `specimen_hero.png` (112 KB), `specimen_sizes_kerning.png` (169 KB), `specimen_v0200_highlights.png` (105 KB), `specimen_glyph_map.png` (298 KB, 481 codepoints)
+- [x] Visually verify all 4 specimen PNGs
+- [x] Add `--strict` CI-gating mode to `damocles-audit` (passes with exit 0 across all 4 weights: `0 FAIL, 16 WARN, 96 PASS`)
+- [x] Retire legacy Python scripts (`build.py`, `font/`, `tests/`, `requirements.txt`) and stray `tools/font-audit/Cargo.lock`
+- [x] Update `README.md`, `AGENTS.md`, and `.gitignore`
+- [x] Tag `v0.200` release
+

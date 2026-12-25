@@ -1,4 +1,7 @@
 mod audit;
+mod png;
+mod raster;
+mod specimen;
 mod ttf;
 
 use std::env;
@@ -323,7 +326,26 @@ fn main() -> ExitCode {
     if args.len() == 4 && args[1] == "--preview" {
         return preview_glyphs(Path::new(&args[2]), &args[3]);
     }
-    let paths = collect_ttfs(&args);
+    if args.len() >= 2 && args[1] == "--specimens" {
+        let dir = args.get(2).map(Path::new).unwrap_or_else(|| Path::new("dist"));
+        return match specimen::render_all(dir) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(e) => {
+                eprintln!("Error rendering specimens: {e}");
+                ExitCode::FAILURE
+            }
+        };
+    }
+    let mut strict = false;
+    let mut file_args = vec![args[0].clone()];
+    for a in &args[1..] {
+        if a == "--strict" {
+            strict = true;
+        } else {
+            file_args.push(a.clone());
+        }
+    }
+    let paths = collect_ttfs(&file_args);
     if paths.is_empty() {
         eprintln!("No .ttf files found (pass paths as args or run from repo root with dist/*.ttf)");
         return ExitCode::FAILURE;
@@ -369,6 +391,8 @@ fn main() -> ExitCode {
         );
     }
     println!("\nTotal findings across family: {total_fails} FAIL, {total_warns} WARN");
-    // Return 0 since this is an audit report tool (non-zero only if --strict is desired later)
+    if strict && total_fails > 0 {
+        return ExitCode::FAILURE;
+    }
     ExitCode::SUCCESS
 }
