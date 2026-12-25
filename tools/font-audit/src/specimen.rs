@@ -225,16 +225,16 @@ pub fn render_all(dist_dir: &Path, scale: f64) -> Result<(), String> {
         let mut c = sc.canvas(1440, 820, [10, 15, 22]);
         sc.rect(&mut c, 56, 66, 1384, 67, [34, 48, 66]);
         sc.rect(&mut c, 56, 65, 280, 68, [225, 176, 98]);
-        sc.text(&mut r_semi, &mut c, 56.0, 48.0, "DAMOCLES SANS V0.300 — REWORKED '8', GREEK, CYRILLIC, VIETNAMESE & ITALIC", 16.0, 1.8, [225, 176, 98], true, false, false);
+        sc.text(&mut r_semi, &mut c, 56.0, 48.0, "DAMOCLES SANS V0.300 — REWORKED '2,3,4,7,8', GREEK, CYRILLIC, VIETNAMESE & ITALIC", 16.0, 1.8, [225, 176, 98], true, false, false);
 
         let mut yy = 128.0;
-        sc.text(&mut r_reg, &mut c, 56.0, yy, "REWORKED DIGIT '8' (SCULPTED SINGLE-OUTER, 0 OVERLAPS) — REGULAR / MEDIUM / SEMIBOLD / BOLD / ITALIC / BOLD ITALIC", 12.0, 1.4, [110, 136, 162], true, false, false);
-        sc.text(&mut r_reg, &mut c, 64.0, yy + 104.0, "08389", 88.0, 10.0, [238, 245, 252], true, false, false);
+        sc.text(&mut r_reg, &mut c, 56.0, yy, "REWORKED DIGITS '2 3 4 7 8' (SINGLE-OUTER, 0 OVERLAPS) — REGULAR / SEMIBOLD / BOLD / ITALIC / BOLD ITALIC", 12.0, 1.4, [110, 136, 162], true, false, false);
+        sc.text(&mut r_reg, &mut c, 64.0, yy + 104.0, "23478", 88.0, 10.0, [238, 245, 252], true, false, false);
         sc.text(&mut r_semi, &mut c, 460.0, yy + 104.0, "8", 96.0, 0.0, [225, 176, 98], true, false, false);
-        sc.text(&mut r_bold, &mut c, 580.0, yy + 104.0, "8", 96.0, 0.0, [225, 176, 98], true, false, false);
-        sc.text(&mut r_ital, &mut c, 700.0, yy + 104.0, "8", 96.0, 0.0, [160, 212, 245], true, false, false);
-        sc.text(&mut r_bita, &mut c, 820.0, yy + 104.0, "8", 96.0, 0.0, [160, 212, 245], true, false, false);
-        sc.text(&mut r_bold, &mut c, 960.0, yy + 104.0, "88:88", 84.0, 4.0, [238, 245, 252], true, true, false);
+        sc.text(&mut r_bold, &mut c, 580.0, yy + 104.0, "3", 96.0, 0.0, [225, 176, 98], true, false, false);
+        sc.text(&mut r_ital, &mut c, 700.0, yy + 104.0, "2", 96.0, 0.0, [160, 212, 245], true, false, false);
+        sc.text(&mut r_bita, &mut c, 820.0, yy + 104.0, "4", 96.0, 0.0, [160, 212, 245], true, false, false);
+        sc.text(&mut r_bold, &mut c, 960.0, yy + 104.0, "23:47", 84.0, 4.0, [238, 245, 252], true, true, false);
         sc.rect(&mut c, 56, (yy + 128.0) as i32, 1384, (yy + 129.0) as i32, [22, 32, 46]);
         yy += 174.0;
 

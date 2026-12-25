@@ -20,7 +20,7 @@ Active plan for upcoming work (all in pure Rust). Completed phases are archived 
 ---
 
 ## Future Enhancements (Optional)
-- [ ] Unify `Cu2Qu` subdivision decisions across masters to bring `gvar` compatibility from `556/777` to `777/777`
+- [ ] Unify `Cu2Qu` subdivision decisions across masters to bring `gvar` compatibility from `552/777` to `777/777`
 - [ ] Add `avar` optical weight curve and optional `slnt` axis to `DamoclesSans[wght].ttf`
 - [ ] Design true optical italics (distinct `a`/`g`/`f` constructions) to replace geometric `10°` obliques
 - [ ] Add `cmap` format 12 if coverage expands beyond the BMP (`> U+FFFF`)
