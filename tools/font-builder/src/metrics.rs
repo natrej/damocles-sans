@@ -13,7 +13,7 @@ pub const SMALL_OVERSHOOT: f64 = 10.0;
 
 pub const FAMILY_NAME: &str = "Damocles Sans";
 pub const VENDOR_ID: &str = "DMCL";
-pub const VERSION: &str = "0.300";
+pub const VERSION: &str = "0.400";
 pub const COPYRIGHT: &str = "Copyright (c) 2026 Damocles Sans Authors. Licensed under SIL OFL 1.1.";
 pub const DESIGNER: &str = "Damocles Sans Authors";
 pub const REPO_URL: &str = "https://github.com/natrej/damocles-sans";

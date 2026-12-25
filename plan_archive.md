@@ -87,7 +87,7 @@ Result audited with `damocles-audit --strict` across all 9 fonts (`4 Roman`, `4 
 
 ---
 
-## Phase 5 — 100% Variable Font `gvar`, Digits `0–9` Polish, Paragraph Proofing & External Shaper Validation *(Completed 2026-12-25)*
+## Phase 5 — 100% Variable Font `gvar`, Digits `0–9` Polish, Paragraph Proofing & External Shaper Validation (v0.400) *(Completed 2026-12-25)*
 - [x] Implement synchronized multi-master `Cu2Qu` (`contours_to_tt_glyphs_compatible` in `geometry.rs` + `sync_compatible_masters` in `main.rs`) achieving **`780/780` (100%) `gvar` compatibility** across all 4 Roman masters and `DamoclesSans[wght].ttf` (`16,030` exact points each)
 - [x] Fix critical `gvar` `TupleVariationHeader.tupleIndex` bug (`0x2000 | 0x0002` `PRIVATE_POINT_NUMBERS`) caught by HarfBuzz/FontTools so variable weight interpolation (`400 → 550 → 700`) actually applies in real shapers (exact match to static Bold `eight adv = (558, 40)`)
 - [x] Fix reproducible `head` Mac-1904 epoch timestamps (`3_881_030_400` = `2026-12-25T00:00:00Z`) eliminating all 20 FontTools timestamp warnings

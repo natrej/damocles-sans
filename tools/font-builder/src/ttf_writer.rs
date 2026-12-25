@@ -1,4 +1,4 @@
-//! Zero-dependency TrueType/OpenType SFNT binary serializer (v0.300).
+//! Zero-dependency TrueType/OpenType SFNT binary serializer (v0.400).
 //! Supports static Roman, Italic/Oblique, Variable Fonts (fvar/STAT/gvar),
 //! TrueType hinting (cvt/fpgm/prep + glyph instructions), composite glyphs,
 //! OVERLAP_SIMPLE, gasp, GDEF, GSUB, GPOS (kern/mark/mkmk), and legacy kern.

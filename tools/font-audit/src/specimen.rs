@@ -1,4 +1,4 @@
-//! Pure-Rust PNG specimen generator for Damocles Sans v0.300.
+//! Pure-Rust PNG specimen generator for Damocles Sans v0.400.
 
 use std::fs;
 use std::path::Path;
@@ -115,7 +115,7 @@ pub fn render_all(dist_dir: &Path, scale: f64) -> Result<(), String> {
         sc.rect(&mut c, 64, 71, 240, 74, [120, 190, 235]);
         sc.text(
             &mut r_reg, &mut c, 64.0, 56.0,
-            "DAMOCLES SANS  //  PURE RUST GEOMETRIC SANS  //  SIL OFL 1.1  //  V0.300",
+            "DAMOCLES SANS  //  PURE RUST GEOMETRIC SANS  //  SIL OFL 1.1  //  V0.400",
             15.0, 2.2, [130, 175, 210], true, false, false,
         );
 
@@ -168,7 +168,7 @@ pub fn render_all(dist_dir: &Path, scale: f64) -> Result<(), String> {
             15.0, 0.7, [96, 128, 158], true, false, false,
         );
 
-        let p = spec_dir.join("specimen_hero.png");
+        let p = spec_dir.join("specimen_v0400_hero.png");
         c.save_png(&p)?;
         println!("Rendered {} ({}x{})", p.display(), c.width, c.height);
     }
@@ -178,7 +178,7 @@ pub fn render_all(dist_dir: &Path, scale: f64) -> Result<(), String> {
         let mut c = sc.canvas(1440, 960, [246, 248, 250]);
         sc.text(
             &mut r_semi, &mut c, 56.0, 48.0,
-            "Damocles Sans v0.300 — Size Ramp (Hinted), Kerning, Ligatures, Tabular Numerals & Italic",
+            "Damocles Sans v0.400 — Size Ramp (Hinted), Kerning, Ligatures, Tabular Numerals & Italic",
             20.0, 0.0, [22, 30, 42], true, false, false,
         );
         sc.rect(&mut c, 56, 66, 1384, 67, [210, 218, 228]);
@@ -215,17 +215,17 @@ pub fn render_all(dist_dir: &Path, scale: f64) -> Result<(), String> {
         sc.text(&mut r_bita, &mut c, 900.0, yy + 84.0, "NUCLEAR ARSENAL", 38.0, 0.0, [18, 24, 34], true, false, false);
         sc.text(&mut r_ital, &mut c, 900.0, yy + 132.0, "Global Diplomacy 8", 38.0, 0.0, [34, 48, 66], true, false, false);
 
-        let p = spec_dir.join("specimen_sizes_kerning.png");
+        let p = spec_dir.join("specimen_v0400_sizes_kerning.png");
         c.save_png(&p)?;
         println!("Rendered {} ({}x{})", p.display(), c.width, c.height);
     }
 
-    // 3. v0.300 Highlights (reworked 8, Greek, Cyrillic, Vietnamese, Italic, Variable Font)
+    // 3. v0.400 Highlights (reworked 8, Greek, Cyrillic, Vietnamese, Italic, Variable Font)
     {
         let mut c = sc.canvas(1440, 820, [10, 15, 22]);
         sc.rect(&mut c, 56, 66, 1384, 67, [34, 48, 66]);
         sc.rect(&mut c, 56, 65, 280, 68, [225, 176, 98]);
-        sc.text(&mut r_semi, &mut c, 56.0, 48.0, "DAMOCLES SANS V0.300 — REWORKED DIGITS 0–9, GREEK, CYRILLIC, VIETNAMESE & ITALIC", 16.0, 1.8, [225, 176, 98], true, false, false);
+        sc.text(&mut r_semi, &mut c, 56.0, 48.0, "DAMOCLES SANS V0.400 — REWORKED DIGITS 0–9, GREEK, CYRILLIC, VIETNAMESE & ITALIC", 16.0, 1.8, [225, 176, 98], true, false, false);
 
         let mut yy = 128.0;
         sc.text(&mut r_reg, &mut c, 56.0, yy, "ALL 10 DIGITS '0–9' (0 OVERLAPS, 780/780 GVAR) — REGULAR / SEMIBOLD / BOLD / ITALIC / BOLD ITALIC", 12.0, 1.4, [110, 136, 162], true, false, false);
@@ -252,7 +252,7 @@ pub fn render_all(dist_dir: &Path, scale: f64) -> Result<(), String> {
             yy += px + 76.0;
         }
 
-        let p = spec_dir.join("specimen_v0300_highlights.png");
+        let p = spec_dir.join("specimen_v0400_highlights.png");
         c.save_png(&p)?;
         println!("Rendered {} ({}x{})", p.display(), c.width, c.height);
     }
@@ -269,7 +269,7 @@ pub fn render_all(dist_dir: &Path, scale: f64) -> Result<(), String> {
         let w = pad_x * 2 + cols * cell_w;
         let h = pad_y + rows * cell_h + 40;
         let mut c = sc.canvas(w, h, [14, 19, 27]);
-        let title = format!("Damocles Sans SemiBold v0.300 — {} Mapped Codepoints (ASCII, Latin-1, Ext-A, Greek, Cyrillic, Vietnamese, Currencies, Arrows)", cps.len());
+        let title = format!("Damocles Sans SemiBold v0.400 — {} Mapped Codepoints (ASCII, Latin-1, Ext-A, Greek, Cyrillic, Vietnamese, Currencies, Arrows)", cps.len());
         sc.text(&mut r_semi, &mut c, pad_x as f64, 52.0, &title, 18.0, 0.0, [228, 238, 248], true, false, false);
 
         for (i, &cp) in cps.iter().enumerate() {
@@ -289,7 +289,7 @@ pub fn render_all(dist_dir: &Path, scale: f64) -> Result<(), String> {
             sc.text(&mut r_reg, &mut c, x as f64 + 4.0, y as f64 + cell_h as f64 - 10.0, &hex, 8.5, 0.3, [92, 118, 145], false, true, false);
         }
 
-        let p = spec_dir.join("specimen_glyph_map.png");
+        let p = spec_dir.join("specimen_v0400_glyph_map.png");
         c.save_png(&p)?;
         println!("Rendered {} ({} codepoints, {}x{})", p.display(), cps.len(), c.width, c.height);
     }
@@ -299,7 +299,7 @@ pub fn render_all(dist_dir: &Path, scale: f64) -> Result<(), String> {
         let mut c = sc.canvas(1440, 1080, [248, 249, 251]);
         sc.text(
             &mut r_semi, &mut c, 56.0, 48.0,
-            "Damocles Sans v0.300 — Long-Form Paragraph & Cross-Script Proofing",
+            "Damocles Sans v0.400 — Long-Form Paragraph & Cross-Script Proofing",
             20.0, 0.0, [20, 28, 40], true, false, false,
         );
         sc.rect(&mut c, 56, 66, 1384, 67, [208, 216, 226]);
@@ -443,7 +443,7 @@ pub fn render_all(dist_dir: &Path, scale: f64) -> Result<(), String> {
         sc.text(&mut r_bold, &mut c, 863.0, ny + 22.0, "0123456789", 36.0, 2.0, [20, 28, 40], true, false, false);
         sc.text(&mut r_bita, &mut c, 1132.0, ny + 22.0, "0123456789", 36.0, 2.0, [32, 82, 128], true, false, false);
 
-        let p = spec_dir.join("specimen_paragraphs.png");
+        let p = spec_dir.join("specimen_v0400_paragraphs.png");
         c.save_png(&p)?;
         println!("Rendered {} ({}x{})", p.display(), c.width, c.height);
     }

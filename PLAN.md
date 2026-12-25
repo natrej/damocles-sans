@@ -4,7 +4,7 @@ Active plan for upcoming work (all in pure Rust). Completed phases are archived 
 
 ---
 
-## Current Status (v0.300+)
+## Current Status (v0.400)
 - **100% pure zero-dependency Rust pipeline** (`damocles-builder` + `damocles-audit` incl. `--strict`, `--compare`, `--preview`, `--specimens --scale`) + GitHub Actions CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml))
 - **9 fonts built:** 4 Roman (`Regular`, `Medium`, `SemiBold`, `Bold`), 4 Italic/Oblique (`10°`), 1 Variable (`DamoclesSans[wght].ttf`)
 - **`0 FAIL`, `33 WARN`, `225 PASS`** across all 9 fonts (`damocles-audit --strict`)
