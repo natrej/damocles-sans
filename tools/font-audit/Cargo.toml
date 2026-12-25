@@ -1,0 +1,5 @@
+[package]
+name = "damocles-audit"
+version = "0.1.0"
+edition = "2021"
+description = "Zero-dependency Rust pro-grade TTF/OpenType auditor for Damocles Sans"

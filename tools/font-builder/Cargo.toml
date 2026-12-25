@@ -1,0 +1,5 @@
+[package]
+name = "damocles-builder"
+version = "0.1.0"
+edition = "2021"
+description = "Zero-dependency Rust TTF font builder for Damocles Sans"

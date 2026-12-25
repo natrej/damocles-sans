@@ -1,0 +1,6 @@
+[workspace]
+resolver = "2"
+members = [
+    "tools/font-audit",
+    "tools/font-builder",
+]
